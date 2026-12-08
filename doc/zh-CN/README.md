@@ -23,6 +23,20 @@ Rust/egui 桌面端包含总览、Console、SWD、GDB、Logic 和固件页面。
 USB Bulk 读回未实现。接口约定和当前实现边界统一见
 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
+v2.0（USB-C + USB3 MCU + FPGA）目前只是设计方向，不是已实现的板卡。需求、
+PHEE 事件引擎、PHP 包格式和 MCU/FPGA 选型信息见
+[v2-mainboard.md](v2-mainboard.md)、[phee.md](phee.md)、
+[php-package.md](php-package.md) 和
+[v2-hardware-options.md](v2-hardware-options.md)。基线为
+**CH32H417QEU6 + GW5AT-60**；资源估算显示 PG484A 在 30% 余量下 LUT 38.1%、
+BSRAM 70.5%、DSP 2.2%、I/O 50.8%。**PGL50H-6IFBG484** 现在是国产首选候选：
+立创现货 **¥108.97**，51.4K LUT4、2.4 Mb BSRAM、84 DSP、304 I/O；151 I/O 余量下
+LUT 44.4%、BSRAM 62.1%、I/O 49.7%。UG225 只有 113 个用户 I/O，无法承载完整
+32 位 UHSIF + 16 路目标设计。目标只有 3.3 V；每通道直接接 FPGA 引脚，用软件 `OE` 选方向。外部保护/回环
+规则见 [v2-io-frontend.md](v2-io-frontend.md)；16 通道 BOM 和 Pico 形态连接器
+方案见 [v2-io-driver-selection.md](v2-io-driver-selection.md) 和
+[v2-connector.md](v2-connector.md)。
+
 ## 构建与运行
 
 需要 Pico SDK 2.x（`PICO_SDK_PATH`）、ARM GCC、CMake、Ninja 和 Rust。
@@ -49,6 +63,16 @@ cargo run --manifest-path desktop/Cargo.toml -p ph-app
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 系统结构、引脚、USB/PH 与 Work 协议、固件、库、桌面边界和构建 |
 | [getting-started.md](getting-started.md) | 构建、连接、烧录和接口使用 |
 | [desktop-testing.md](desktop-testing.md) | 离线、GUI、原生性能和硬件检查 |
+| [esp32-bit-pirate-reference.md](esp32-bit-pirate-reference.md) | ESP32 Bit Pirate 参考分析：协议分层与上位机通讯模式 |
+| [glasgow-reference.md](glasgow-reference.md) | Glasgow 参考：MCU + FPGA Applet 与打包模式 |
+| [v2-mainboard.md](v2-mainboard.md) | v2.0 需求与架构：USB-C、USB3 MCU、FPGA、PHEE、PHP |
+| [phee.md](phee.md) | PHEE 事件引擎模型、程序格式、定时与 MCU 接口 |
+| [php-package.md](php-package.md) | PHP 应用包：manifest、生命周期、动态加载与安全 |
+| [v2-hardware-options.md](v2-hardware-options.md) | 确认选型（CH32H417QEU6 + GW5AT-60）与 MCU/FPGA 候选对比 |
+| [v2-resource-estimate.md](v2-resource-estimate.md) | 已确认 v2.0 基线的 FPGA/MCU 资源估算与可复现模型 |
+| [v2-io-frontend.md](v2-io-frontend.md) | 外部隔离接收器/驱动器、电平转换、保护与 FPGA 输出驱动 |
+| [v2-io-driver-selection.md](v2-io-driver-selection.md) | 16 通道 3.3 V 直连 IO 选型、保护、测试计划 |
+| [v2-connector.md](v2-connector.md) | Pico 形态 2×20 排针、扩展排针、板尺寸约束 |
 | [probe-upstream.md](probe-upstream.md) · [probe-logic-analyzer.md](probe-logic-analyzer.md) | 来源与许可说明 |
 
 源码按 `firmware/`（Debug、Work 库与夹具）、`host/`（Python 脚本与 MCP）、

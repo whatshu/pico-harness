@@ -25,6 +25,23 @@ Its SPI/Bulk file path is not connected; use the PH CLI for Bulk writes.
 USB Bulk readback is not implemented. Interface contracts and remaining
 implementation limits are documented in [ARCHITECTURE.md](doc/ARCHITECTURE.md).
 
+v2.0 (USB-C + USB3 MCU + FPGA) is a design direction, not an implemented board.
+Requirements, the PHEE event engine, the PHP package format, and MCU/FPGA options
+are in [v2-mainboard.md](doc/v2-mainboard.md), [phee.md](doc/phee.md),
+[php-package.md](doc/php-package.md), and
+[v2-hardware-options.md](doc/v2-hardware-options.md). The baseline is
+**CH32H417QEU6 + GW5AT-60**; the resource estimate shows 38.1% LUT, 70.5% BSRAM,
+2.2% DSP, and 50.8% I/O with 30% margin on PG484A. **PGL50H-6IFBG484** is now the
+primary domestic candidate: LCSC stock at **¥108.97**, 51.4K LUT4, 2.4 Mb BSRAM,
+84 DSP, 304 I/O, and 44.4% LUT / 62.1% BSRAM / 49.7% I/O at the 151-I/O margin.
+UG225 has only 113 user I/O and cannot carry the full 32-bit UHSIF + 16
+target-channel design. The target is 3.3 V only; each channel is a direct FPGA pin with software `OE`.
+The external protection/loopback rules are in
+[v2-io-frontend.md](doc/v2-io-frontend.md); the selected 16-channel BOM and
+Pico-style connector plan are in
+[v2-io-driver-selection.md](doc/v2-io-driver-selection.md) and
+[v2-connector.md](doc/v2-connector.md).
+
 ## Build and run
 
 Requires Pico SDK 2.x (`PICO_SDK_PATH`), ARM GCC, CMake, Ninja and Rust.
@@ -55,6 +72,16 @@ and [Claude/Codex MCP setup](host/mcp/README.md).
 | [ARCHITECTURE.md](doc/ARCHITECTURE.md) | System structure, pins, USB/PH and Work protocols, firmware, libraries, desktop boundaries and builds |
 | [getting-started.md](doc/getting-started.md) | Build, connect, program and use the available interfaces |
 | [desktop-testing.md](doc/desktop-testing.md) | Offline, GUI, native performance and hardware checks |
+| [esp32-bit-pirate-reference.md](doc/esp32-bit-pirate-reference.md) | Protocol and host-link patterns from ESP32 Bit Pirate, as a v2.0 reference |
+| [glasgow-reference.md](doc/glasgow-reference.md) | MCU + FPGA applet/packaging patterns from Glasgow, as a v2.0 reference |
+| [v2-mainboard.md](doc/v2-mainboard.md) | v2.0 requirements and architecture: USB-C, USB3 MCU, FPGA, PHEE, PHP |
+| [phee.md](doc/phee.md) | PHEE event-engine model, program format, timing, and MCU interface |
+| [php-package.md](doc/php-package.md) | PHP application package: manifest, lifecycle, dynamic loading, security |
+| [v2-hardware-options.md](doc/v2-hardware-options.md) | Confirmed selection (CH32H417QEU6 + GW5AT-60) and MCU/FPGA candidate comparison |
+| [v2-resource-estimate.md](doc/v2-resource-estimate.md) | FPGA/MCU resource estimate for the confirmed v2.0 baseline, with a reproducible model |
+| [v2-io-frontend.md](doc/v2-io-frontend.md) | External isolated receivers/drivers, level translation, protection, and FPGA output drive |
+| [v2-io-driver-selection.md](doc/v2-io-driver-selection.md) | Selected 16-channel 3.3 V direct-pin IO BOM, protection, test plan |
+| [v2-connector.md](doc/v2-connector.md) | Pico-style 2×20 header, expansion headers, board-size constraint |
 | [probe-upstream.md](doc/probe-upstream.md) · [probe-logic-analyzer.md](doc/probe-logic-analyzer.md) | Source provenance and license attribution |
 
 Source is organized under `firmware/` (Debug, Work library and fixtures),

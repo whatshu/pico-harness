@@ -41,3 +41,6 @@ firmware/**/build/
 !.env.example
 *.pem
 *.key
+
+# Local verbatim conversation capture (doc-management skill)
+**/doc/agent/raw/
