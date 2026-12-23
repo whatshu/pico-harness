@@ -2,119 +2,157 @@
 
 # PicoHarness v2.0 connector and board form factor
 
-Status: **draft**, 2026-12-08. Target I/O is **3.3 V only**. The board uses a
-Pico-style **2×20, 2.54 mm** main header plus expansion headers.
+Status: **draft**, 2026-12-08; **revised 2026-12-23**. Target I/O is **3.3 V
+only**. The **mainboard is 6-layer** (confirmed) and uses a **normal size** — it
+is no longer constrained to a Pico outline. All active I/O front-end circuitry
+stays on the mainboard. A **BTB (board-to-board) connector** brings the protected
+port nodes out to interchangeable **passive IO daughterboards** that only adapt
+the connector/form factor.
 
-## 1. The Pico-size constraint
-
-A real Raspberry Pi Pico is **21 × 51 mm**. PGL50H-6IFBG484 alone is **23 × 23 mm**,
-and the board also needs DDR3 x16, CH32H417QEU6 (QFN128), USB-C, power, and
-headers. **A full v2.0 board cannot fit the exact Pico outline.**
-
-Use a **Pico-style header layout on a larger board**:
-
-- 2×20, 2.54 mm main header at one edge;
-- 2×10 expansion header;
-- 2×5 debug/protocol header;
-- board outline ~60 × 80 mm (minimum ~55 × 75 mm);
-- 4-layer PCB minimum; 6 layers if DDR3 routing is tight.
-
-This preserves the Pico accessory/mechanical feel without pretending to be a
-Pico. It is **not** a full Pico pinout/HAT-compatible board unless the pin map is
-explicitly matched; the pinout below is the PicoHarness pinout.
-
-## 2. Header plan
-
-| Header | Type | Pins | Purpose |
-| --- | --- | ---: | --- |
-| J1 | 2×20, 2.54 mm | 40 | Main I/O, trigger/clock, 3.3 V, GND |
-| J2 | 2×10, 2.54 mm | 20 | Future 16 I/O |
-| J3 | 2×5, 2.54 mm | 10 | SWD, UART, IRQ, BOOT |
-
-### 2.1 J1: main header (40 pins)
-
-| Function | Pins | Notes |
-| --- | ---: | --- |
-| `IO[15:0]` | 16 | Direct FPGA pins, 3.3 V, 33 Ω + ESD |
-| `TRIG[1:0]` | 2 | Trigger in/out |
-| `CLK[1:0]` | 2 | Clock in/out |
-| 3.3 V | 2 | Board 3.3 V, fused/current-limited |
-| GND | 8 | One per 2-channel group where possible |
-| `IRQ`, `BOOT`, spare | 10 | Control/debug/future |
-
-Total: 16 + 2 + 2 + 2 + 8 + 10 = 40.
-
-Do **not** expose 5 V/VSYS as an I/O or power pin. The board is 3.3 V only.
-
-### 2.2 J2: expansion header (20 pins)
-
-| Function | Pins | Notes |
-| --- | ---: | --- |
-| `IO[31:16]` | 16 | Future 16 channels |
-| 3.3 V | 1 | Same rail, fused |
-| GND | 3 | Interleaved |
-
-Total: 20. With J1 + J2, the board can grow to 32 channels without a respin; the
-FPGA budget for 32 channels is about 132 I/O (37 UHSIF + 46 DDR3 + 36 target +
-12 config + 1 IRQ), which still fits PGL50H (304 I/O).
-
-### 2.3 J3: debug/protocol header (10 pins)
-
-| Function | Pins |
-| --- | ---: |
-| `SWDIO`, `SWCLK` | 2 |
-| `UART_TX`, `UART_RX` | 2 |
-| `IRQ`, `BOOT` | 2 |
-| 3.3 V | 1 |
-| GND | 2 |
-| Spare | 1 |
-
-## 3. Pin ordering and signal integrity
-
-- Interleave GND between high-speed channel groups on J1/J2.
-- Put 33 Ω at the FPGA side; ESD/clamp at the header side.
-- Keep J1/J2-to-FPGA traces short and matched within a group.
-- Use a ground plane under the headers; avoid split returns.
-- For 100 MS/s, do not add 50 Ω termination on shared/loopback inputs.
-- Label 3.3 V and GND clearly; keyed/shrouded headers are optional.
-
-## 4. Mechanical outline
+## 1. Board partitioning
 
 ```text
-        ┌─────────────────────────────────────┐
-        │  USB-C   CH32H417   PGL50H   DDR3   │
-        │                                     │
-        │  power   config                 J3  │
-        │                                     │
-        │  J1 2×20                  J2 2×10   │
-        └─────────────────────────────────────┘
+Mainboard (normal size, 6-layer)
+  USB-C | CH32H417 | FPGA | DDR3 | power
+  I/O front end: per-port TX buffer + RX buffer + Rs + clamp/ESD + GPIO expander
+  [BTB connector]
+        ⇅
+IO daughterboard (passive, interchangeable)
+  [BTB] → connector / form-factor conversion only
+  option: Pico2 middle-board style:
+    bottom = GPIO male pass-through
+    top    = GPIO female pass-through
+    middle PCB routes all pins to PH
 ```
 
-- J1 along one long edge for Pico-style access.
-- J2 on the opposite/adjacent edge for expansion.
-- J3 near the MCU/debug area.
-- Mounting holes: 4× M2.5, compatible with common standoffs; not Pico mounting
-  hole spacing unless the outline is enlarged to match.
+- **Mainboard** owns all active logic: USB3 MCU, FPGA, DDR3, power, the complete
+  I/O front end (TX buffer, RX buffer, series resistor, clamp/ESD, GPIO expander
+  for TX_EN), and the always-connected RX path for continuous sampling while
+  driving.
+- **IO daughterboard** is passive: BTB connector, PCB routing, and the desired
+  external connector/form-factor (for example a Pico2 middle-board pass-through,
+  headers, or test connectors). Do **not** put active buffers, level translators,
+  or processing logic on the daughterboard.
+- The **BTB connector** carries the protected external port nodes (one merged node
+  per external port; not separate TX/RX), 3.3 V, GND/returns, and optional board
+  ID/control lines. The TX/RX buffers and protection live on the mainboard before
+  the BTB, so the daughterboard only routes the protected node to the external
+  connector.
 
-## 5. Compatibility statement
+## 2. Pin budget (unchanged by the BTB split)
 
-- **Mechanical:** 2.54 mm, 2×20, Pico-style; fits Pico-like carriers/headers.
-- **Electrical:** 3.3 V only; not 5 V tolerant.
-- **Pinout:** PicoHarness custom map; verify before plugging a Pico HAT.
-- **Size:** larger than Pico; cannot be 21×51 mm with PGL50H + DDR3 + MCU.
+The BTB split does not change FPGA pin usage: 16 data ports × 2 FPGA pins = 32
+data pins + 4 trigger/clock pins = 36 target pins; baseline **132 raw / 172 with
+30% margin** (PGL50H 56.6%, PG484A 57.9%). With 32 external ports the baseline is
+164 raw / 213 margin.
 
-## 6. Open questions
+TX_EN lines stay on the mainboard GPIO expander (not FPGA pins). The BTB only
+carries the merged port nodes and power/ground/ID:
 
-1. Exact J1 pin order: Pico-like GPIO order or PicoHarness channel order?
-2. Keyed/shrouded headers or plain 2.54 mm?
-3. 3.3 V current limit per header; target power measurement?
-4. J2: 16 I/O only, or mixed trigger/clock/protocol?
-5. Board outline: 60×80 mm or 70×100 mm for DDR3 routing?
+| BTB signal group | 16-port baseline | Notes |
+| --- | ---: | --- |
+| Protected `IO[15:0]` port nodes | 16 | Each is the shared TX/RX node after Rs/clamp/ESD on the mainboard |
+| `TRIG[1:0]`, `CLK[1:0]` | 4 | If kept as single pins; split TX/RX would add more |
+| 3.3 V | 2+ | Fused/current-limited, enough return capacity |
+| GND / shield | several | Interleaved between channel groups, low-inductance return |
+| Board ID / control | optional | Pull straps or ID EEPROM on daughterboard if auto-detection is wanted |
+| **Total (approx.)** | **~30–40** | 32-port variant needs ~50+ pins with more GND |
 
-## 7. Sources
+## 3. IO daughterboard options
 
-Accessed 2026-12-08.
+### 3.1 Passive Pico2 middle-board option
 
-- Raspberry Pi Pico datasheet (21 × 51 mm): <https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf>
+One daughterboard can take a Pico2 middle-board structure:
+
+- bottom side: **GPIO male** interface (pass-through);
+- top side: **GPIO female** interface (pass-through);
+- middle PCB: routes all pins out to **PH** (PicoHarness mainboard interface),
+  with no active logic;
+- BTB connects the passive routing to the mainboard's protected IO nodes.
+
+This gives a stackable, Pico2-shaped interface adapter while keeping all sampling
+and driver logic on the mainboard. The exact PH pin mapping, mechanical outline,
+and whether the headers are electrically Pico2-compatible (versus PicoHarness
+custom pinout) are open questions; verify before plugging Pico2 accessories.
+
+### 3.2 Other connector daughterboards
+
+Because only the passive adapter changes, other daughterboards can expose the
+same protected port nodes as:
+
+- 2×20 / 2×10 headers or test points;
+- BNC/banana/probe-header style connectors;
+- custom fixtures or production test adapters.
+
+3.3 V only; do not expose 5 V/VSYS as I/O or power.
+
+## 4. Signal integrity and layout
+
+- **BTB connector:** choose a high-speed board-to-board connector with adequate
+  pin count, ground/shield pins, and controlled impedance; keep stub length short.
+  The 100 MS/s node sees the BTB + daughterboard trace and connector capacitance —
+  validate eye/edges with a scope. If BTB SI is marginal, shorten the path or
+  place the final connector closer to the mainboard buffer.
+- Each external port node connects to the TX buffer output (through 33 Ω) and the
+  RX buffer input on the mainboard; keep the TX/RX common node, clamp, ESD, and
+  BTB pin short.
+- Interleave GND between channel groups on the BTB and daughterboard; avoid split
+  return paths. Mainboard is confirmed **6-layer**; the passive IO board layer
+  count is TBD (use enough for controlled impedance/ground).
+- Route TX_EN/GPIO-expander traces away from the 100 MS/s TX/RX lines.
+- Do not add 50 Ω termination on shared/loopback inputs.
+- Label 3.3 V and GND clearly; keyed/shrouded connectors are optional.
+
+## 5. Mechanical outline
+
+```text
+Mainboard (normal size, 6-layer)
+┌─────────────────────────────────────────────┐
+│ USB-C   CH32H417   PGL50H   DDR3            │
+│ power   config     I/O front end (active)   │
+│ debug header J3                             │
+│              [BTB connector]                │
+└──────────────────────┬──────────────────────┘
+                       │
+              IO daughterboard (passive)
+              [BTB] → form-factor adapter
+              option: Pico2 middle-board
+              bottom GPIO male / top GPIO female
+              middle PCB routes pins to PH
+```
+
+- The mainboard has no Pico outline constraint; use a normal board size driven by
+  the FPGA, DDR3, MCU, USB-C, power, BTB, and debug header.
+- Mounting holes and enclosure are TBD; align with the chosen BTB stack height and
+  daughterboard mechanical outline.
+
+## 6. Compatibility statement
+
+- **Mainboard:** normal size, 6-layer, 3.3 V only; not Pico-size or 5 V tolerant.
+- **IO daughterboards:** passive form-factor/connector adapters; interchangeable
+  through BTB; no active logic.
+- **I/O capability:** active TX buffer + always-connected RX buffer on the
+  mainboard; drive and continuously sample the same node (active probing); TX
+  enable is a GPIO expander output, not an FPGA pin.
+- **Pico2 middle-board option:** mechanical/header style only; full Pico2/HAT
+  electrical compatibility requires an explicitly matched pinout.
+
+## 7. Open questions
+
+1. BTB connector: part, pin count, stacked height, ground/shield allocation, and
+   high-speed SI validation.
+2. IO daughterboard variants: Pico2 middle-board (bottom male / top female / PH
+   breakout), header/BNC/test adapters; exact pinout and mechanics.
+3. PH interface definition and mapping to the mainboard/BTB.
+4. Trigger/clock ports: keep single pins or split TX/RX pairs on the mainboard?
+5. Mainboard size/enclosure and debug header placement.
+6. 3.3 V current limit and target power measurement on the IO interface.
+7. Whether a daughterboard ID/strap/EEPROM is needed for auto-detection.
+
+## 8. Sources
+
+Accessed 2026-12-08; revised 2026-12-23.
+
+- Raspberry Pi Pico datasheet: <https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf>
 - PGL50H data sheet: <http://www.pangomicro.com/en/uploads/43087615_1711095655.pdf>
 - PGL50H package 23×23 mm: <https://www.alinx.com/detail/304.html>

@@ -21,11 +21,13 @@ or protocol freeze.
 | 2026-12-07 | Initially: collect MCU/FPGA options; part numbers and hardware targets not selected | User direction |
 | 2026-12-07 | First selection: CH32H417 + GW5AT; recommended variants CH32H417QEU6 (QFN128) and GW5AT-60 (PG484A) | User direction and variant analysis |
 | 2026-12-07 | Signal-level review opened: GW5AT-60 remains baseline; Artix UltraScale+ AU7P is the main upgrade candidate, PolarFire MPF100T the reliability alternative | User direction and comparison |
-| 2026-12-07 | Confirmed CH32H417QEU6 + GW5AT-60 (PG484A); resource estimate: 38.1% LUT, 70.5% BSRAM, 2.2% DSP, 50.8% I/O with 30% margin | User confirmation and resource model |
+| 2026-12-07 | Confirmed CH32H417QEU6 + GW5AT-60 (PG484A); resource estimate: 38.1% LUT, 70.5% BSRAM, 2.2% DSP, 50.8% I/O with 30% margin (I/O later revised to 57.9% after the 2026-12-23 split-TX/RX change) | User confirmation and resource model |
 | 2026-12-07 | Package: PG484A for the full 116-I/O baseline; UG225 has 113 I/O and is reduced-dev-board only | Package I/O check |
 | 2026-12-07 | Domestic availability review: PGL50H-6IFBG484 (304 I/O) and GW5A-60 (205–226 I/O) are practical if PG484A is unavailable | User direction |
 | 2026-12-07 | PGL50H-6IFBG484 found at LCSC for ¥108.97; evaluated as primary domestic candidate (51.4K LUT4, 2.4 Mb BSRAM, 84 DSP, 304 I/O) | User check and review |
-| 2026-12-08 | I/O target fixed at **3.3 V only**; direct FPGA pins with internal OE, no level translator; Pico-style 2×20 header + expansion headers | User direction |
+| 2026-12-08 | I/O target fixed at **3.3 V only**; direct FPGA pins with internal OE, no level translator; Pico-style 2×20 header + expansion headers (superseded 2026-12-23 by split TX/RX + modular passive BTB IO daughterboard) | User direction |
+| 2026-12-23 | I/O architecture revised: **6-layer PCB**; each external I/O port uses **2 FPGA pins** (separate TX/RX), with a transmitter and receiver both connected to the same port pin; **TX enable from an external GPIO expander** to save FPGA pins; simultaneous input/output enables **active probing** | User direction |
+| 2026-12-23 | Modular I/O packaging: **all active I/O front-end logic stays on the mainboard** (TX/RX buffers, series R, protection, GPIO expander, continuous sampling while driving); the mainboard uses a **normal size** (no Pico outline limit) and brings the protected port nodes out through a **BTB connector** to interchangeable **passive IO daughterboards** that only adapt connector/form factor. One daughterboard option uses a **Pico2 middle-board** layout: bottom GPIO male, top GPIO female pass-through, middle PCB routes all pins to PH | User direction |
 
 The original messages are archived in the local, untracked `doc/agent/raw/`
 directory. The reference analyses are in
@@ -88,7 +90,9 @@ flowchart LR
     Host[PC host] -->|USB-C USB 3.2 Gen 1| MCU[USB3 MCU]
     MCU <-->|parallel FIFO / LVDS + control| FPGA[FPGA]
     FPGA <--> DDR[DDR3 / LPDDR4 capture memory]
-    FPGA <--> IO[Target I/O + level shift + protection]
+    FPGA <--> IO[Mainboard TX/RX front end + protection]
+    IO <--> BTB[BTB connector]
+    BTB <--> IOB[Passive IO daughterboard / form-factor adapter]
     MCU --> Power[Target power switch + INA237/INA226]
     MCU --> CFG[FPGA configuration flash]
     CFG <--> FPGA
@@ -123,27 +127,37 @@ UltraScale+ AU7P** remains the upgrade candidate (16 nm, 12.5–16.3 Gbit/s GTH,
 PCIe Gen4, 3.8 Mb BRAM, 216 DSP, 248 I/O, 9×9 mm class), and **PolarFire
 MPF100T** remains the reliability/security alternative (flash-based, SEU-immune,
 8×12.7 Gbit/s, 7.6 Mb RAM, DDR4/DDR3). They are fallbacks, not the baseline.
-The GW5AT-60 resource estimate (38.1% LUT, 70.5% BSRAM, 2.2% DSP, 50.8% I/O with
+The GW5AT-60 resource estimate (38.1% LUT, 70.5% BSRAM, 2.2% DSP, 57.9% I/O with
 30% margin) supports the confirmed choice; BSRAM is the resource to watch. See
 [v2-resource-estimate.md](v2-resource-estimate.md) and
 [v2-hardware-options.md](v2-hardware-options.md) §3.4.
 
-**Package check:** UG225 has 113 user I/O; the full baseline needs 116 FPGA I/O
-before spare margin. Direct 3.3 V pins give 16-bit UHSIF + 16 target at 100 I/O
-(13 spare), which fits; the full 32-bit/16-channel case is 116 and does not fit.
-The full board uses **PG484A (297 I/O)**. The common UG225 dev
+**Package check:** UG225 has 113 user I/O; the full baseline now needs 132 FPGA
+I/O before spare margin (37 UHSIF + 46 DDR3 + 36 split-TX/RX target + 12 config
++ 1 IRQ). Even 16-bit UHSIF + 16 split-TX/RX ports is 116 I/O (102.7%), so it
+does not fit; only 16-bit UHSIF + 8 split-TX/RX ports (100 I/O, 13 spare) fits.
+The full board uses **PG484A (297 I/O)** or the domestic PGL50H (304 I/O). The
+common UG225 dev
 boards expose only 4 GPIO (DK_START) or a 5-pair LVDS header (DK_VIDEO), so they
 validate PHEE/DDR3/resource work but not the full UHSIF link.
 
-**I/O front end:** the FPGA must drive outputs as well as capture inputs, but a
-pin is never bidirectional at the same time. The target is **3.3 V only**, so each
-channel is a direct FPGA pin with internal `OE`; external 33 Ω + `BAT54S` +
-`TPD4E1U06` protection. No level translator is needed. PHEE reuses the same pins
-for event-triggered responses: the action sequencer controls `OE`, inserts a
-guard time, and detects collisions. I²C/1-Wire need open-drain drivers, not
-push-pull. Per-channel isolation is not recommended for 100 MS/s capture because
-100–150 Mbps isolators are too slow. See [v2-io-frontend.md](v2-io-frontend.md)
-and [v2-io-driver-selection.md](v2-io-driver-selection.md).
+**I/O front end:** the target is **3.3 V only**. Each external I/O port uses
+**two FPGA pins**: one drives a dedicated transmitter (TX) and one receives from
+a dedicated receiver (RX); both are connected to the same external port pin.
+This allows input and output to operate simultaneously for **active probing** —
+the FPGA can drive a pattern and continuously sample the actual node without
+turnaround dead time. TX enable comes from an **external GPIO expander** (not an
+FPGA pin) to save high-speed FPGA pins; RX stays always enabled and high-Z.
+External protection is 33 Ω + `BAT54S` + `TPD4E1U06`; no level translator is
+needed. **All active I/O front-end circuitry stays on the mainboard**; the
+protected port nodes are routed through a **BTB connector** to passive IO
+daughterboards that only change connector/form factor (one option is a Pico2
+middle-board: bottom GPIO male, top GPIO female, middle PCB routes pins to PH).
+The mainboard is confirmed **6-layer** and can use a **normal size** (no Pico
+outline constraint). I²C/1-Wire still need open-drain drivers, not push-pull.
+Per-channel isolation is not recommended for 100 MS/s capture because 100–150
+Mbps isolators are too slow. See [v2-io-frontend.md](v2-io-frontend.md) and
+[v2-io-driver-selection.md](v2-io-driver-selection.md).
 
 **Availability (domestic first):** Pango `PGL50H-6IFBG484` (51K LUT4, 2.4 Mb
 BSRAM, 84 DSP, 304 I/O, 4×6.375 Gbit/s, ~¥106–145, stock) is the all-round
@@ -164,8 +178,11 @@ reduced/dev-board option.
   must sustain the USB3 stream rate with bounded latency and flow control.
 - **One USB-C cable** carries normal control and data. A separate recovery path
   (USB2 service port, button, or debug header) is for brick recovery only.
-- **Target I/O** goes through level shifters and protection; the FPGA never sees
-  an unprotected DUT pin.
+- **Target I/O** goes through protected TX drivers and RX receivers; the FPGA
+  never sees an unprotected DUT pin. TX enable is controlled by the external
+  GPIO expander; there is no level shifter in the 3.3 V baseline. The active
+  front end is on the mainboard; the BTB-connected IO daughterboard is passive
+  connector/form-factor adaptation only.
 
 ### 4.2 Responsibility split
 
@@ -327,7 +344,7 @@ faster than it streams, using deep memory, triggering, decimation, or compressio
 | R-P08 | S | Host compiler, validator, and simulator for the PHEE program | Same program yields the same trace in simulation and hardware |
 | R-P09 | M | Safe defaults: outputs Hi-Z/inactive, target-voltage interlock, watchdog | Power-cut, unplug, and watchdog tests |
 | R-P10 | M | Event-triggered `SEND`: a rule can queue a buffered response/pattern without blocking other rules; completion and collision are events | Request/response loopback on a shared pin |
-| R-P11 | M | Same-pin direction arbitration: guard time, `OE`, collision detection; open-drain support for I²C/1-Wire | No bus contention on UART/I²C/1-Wire tests |
+| R-P11 | M | Port direction/active probing: split TX/RX paths, TX_EN via external GPIO expander, collision detection; open-drain support for I²C/1-Wire | No bus contention on UART/I²C/1-Wire tests; simultaneous drive/monitor test |
 | R-P12 | S | Documented event-to-output latency; ≤2 bit times for ≤1 Mbps UART, dedicated serializer for faster buses | Scope/LA measurement per protocol |
 
 The PHEE draft capacity is 64 rules, 16 states, 8 counters, 8 timers, and 16
@@ -356,7 +373,7 @@ See [php-package.md](php-package.md).
 | R-B01 | M | USB-C connector, ESD, common-mode choke, AC coupling, 90 Ω differential pairs, length matching | Eye diagram and USB-IF pre-scan |
 | R-B02 | M | Power tree from USB-C or external supply; sequencing; decoupling; current limits | Bring-up, load, and fault tests |
 | R-B03 | M | Target power switching and INA237/INA226-class measurement | Accuracy and fault tests |
-| R-B04 | M | Target I/O voltage range and protection compatible with 1.8/2.5/3.3 V; 5 V tolerance or level shifting where needed | Per-rail I/O tests and fault injection |
+| R-B04 | M | Target I/O is 3.3 V only; each port has mainboard protected TX/RX paths for simultaneous input/output (active probing); TX enable defaults off via GPIO expander; BTB carries protected port nodes to passive IO daughterboards | Per-port drive/monitor tests, contention, fault injection, BTB SI test |
 | R-B05 | M | Low-jitter clocking for the MCU, FPGA, FPGA link, DDR, and sample clock | Jitter and frequency-accuracy measurements |
 | R-B06 | M | FPGA configuration flash, JTAG, board ID/EEPROM, serial number, and recovery path | Program, brick-recovery, and identity tests |
 | R-B07 | S | Trigger input/output connectors with controlled impedance and protection | External trigger latency and level tests |
@@ -530,27 +547,32 @@ the local `record/` directory; published docs should link only to stable evidenc
 3. MCU↔FPGA link: UHSIF master/slave roles, clocking, and control path.
 4. First-board aggregate sample rate and channel count.
 5. Capture depth: 512 MiB or 1 GiB; DDR3 or LPDDR4.
-6. Target I/O voltage range and whether 5 V tolerance is required.
+6. Target I/O voltage is fixed at 3.3 V; revisit 5 V/1.2 V only for a future
+   revision.
 7. CMSIS-DAP/SWD physical layer: MCU GPIO or FPGA timing assist.
 8. USB-C power: bus-powered, external supply, or both; PD policy.
 9. PHP dynamic loading mode on the first board: `full-image` or `module`.
 10. PHP signature/key model and anti-rollback storage.
 11. PHEE capacity and final ISA; decoder token generation.
 12. Whether to support partial FPGA reconfiguration later.
-13. Form factor, connector placement, and enclosure.
+13. Form factor (normal mainboard size), enclosure, 6-layer stackup definition,
+    BTB placement, and IO daughterboard mechanical outline/stack height.
 14. Package: PG484A for the full baseline; UG225 only for a reduced design or
     dev-board validation. Confirm UG225 dev-board headers and the UHSIF adapter
     needed for link testing.
-15. Front end: 16 bidirectional channels vs 16 input + 8 output; protected
-    common-ground level translators vs per-channel isolation; connector and
-    termination.
+15. Front end details: TX/RX buffer and GPIO-expander part selection; TX_EN
+    timing (GPIO expander vs fast FPGA control for PHEE); whether trigger/clock
+    are also split into TX/RX; BTB pinout/grounding and signal integrity; IO
+    daughterboard Pico2 middle-board/PH pin mapping; isolation boundary.
 16. Isolation boundary: which of trigger, RS-485, CAN, or high-speed capture
     needs galvanic isolation.
 17. Domestic FPGA final choice: Pango PGL50H-6IFBG484 (304 I/O, ¥108.97 at LCSC)
     vs Gowin GW5A-60 (205–226 I/O) vs GW2A-55; UG225 only reduced. PGL50H is the
     primary candidate; GW5AT-60 PG484 remains the baseline until the final BOM.
-18. Connector: Pico-style 2×20 J1 + 2×10 expansion J2 + 2×5 debug J3; exact pin
-    order and board outline (60×80 mm class) to be frozen.
+18. Connector: mainboard→IO daughterboard BTB connector (part, pin count,
+    ground/return allocation, stack height); IO daughterboard options including
+    the Pico2 middle-board (bottom GPIO male, top GPIO female, middle PCB routes
+    all pins to PH); debug header placement on the mainboard; exact pinout TBD.
 
 ## 10. Sources
 

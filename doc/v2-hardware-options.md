@@ -10,15 +10,18 @@ the fallback options.
 **Confirmed selection (2026-12-07): CH32H417 + GW5AT.** The design baseline is
 **CH32H417QEU6** (QFN128) and **GW5AT-60** in the **PG484A** package. The resource
 estimate in [v2-resource-estimate.md](v2-resource-estimate.md) shows 38.1% LUT,
-70.5% BSRAM, 2.2% DSP, and 50.8% I/O with 30% margin. A signal-level review
+70.5% BSRAM, 2.2% DSP, and 57.9% I/O with 30% margin. A signal-level review
 (Section 3.4) records Artix UltraScale+ AU7P and PolarFire MPF100T as fallback /
 upgrade options, not the baseline.
 
 **Package constraint:** the **UG225** package has only **113 user I/O**. The
-full baseline needs 116 FPGA I/O before spare margin, so UG225 cannot carry
-32-bit UHSIF + DDR3 x16 + 16 target channels. It can carry 16-bit UHSIF +
-16 target channels at 100 I/O (13 spare); the 32-bit/16-channel case is 116 and
-does not fit. The full-featured board should use **PG484A (297 I/O)**; the
+full baseline needs 132 FPGA I/O before spare margin, so UG225 cannot carry
+32-bit UHSIF + DDR3 x16 + 16 split-TX/RX target ports. It can carry 16-bit UHSIF +
+8 split-TX/RX target ports at 100 I/O (13 spare); 16 ports need 116 and do not
+fit. The board is **6-layer**; each target port uses two FPGA pins (separate TX
+and RX buffers on the same port pin) with TX enable from an external GPIO
+expander for active probing. The full-featured board should use **PG484A (297
+I/O)** or PGL50H (304 I/O); the
 UG225 dev board is a validation vehicle for PHEE/DDR3/resource work, not the full
 UHSIF link.
 
@@ -52,7 +55,7 @@ For sizing, use a concrete baseline rather than the maximum possible instrument:
 - 256–512 MiB DDR3 capture; 200 MB/s sustained USB3 streaming, with 300 MB/s as
   a stretch target.
 - PHEE with 32–64 rules, 16 states, 8 counters, 8 timers, and 16 outputs.
-- 16 target I/O plus trigger in/out, SWD/UART/SPI/I2C, and target
+- 16 target ports (split TX/RX, 32 FPGA pins) plus trigger in/out, SWD/UART/SPI/I2C, and target
   power/measurement.
 
 Not the baseline: 16 channels at 200 MS/s (3.2 GSa/s), 1 GiB capture, and
@@ -128,7 +131,7 @@ shows.
 
 For the baseline, a **35K–45K LUT** FPGA is the value sweet spot on LUT alone.
 The detailed model in [v2-resource-estimate.md](v2-resource-estimate.md) shows
-LUT 38.1%, BSRAM 70.5%, DSP 2.2%, and I/O 50.8% with 30% margin on GW5AT-60.
+LUT 38.1%, BSRAM 70.5%, DSP 2.2%, and I/O 57.9% with 30% margin on GW5AT-60.
 Once BSRAM and I/O are counted, ECP5-45 (77% BSRAM) and Artix-7 35T (83% BSRAM,
 89% I/O) are tight, and GW5A-25 cannot fit the default model. GW5AT-60 is
 therefore a reasonable fit, not a large over-spec; it is confirmed. Cross-vendor
@@ -272,11 +275,11 @@ pinout; grounds, returns, and spare pins are excluded.
 | --- | --- | --- | --- | --- |
 | UHSIF to MCU | 32 data + PCLK + 2 control + 2 ready/IRQ | 37 | 1.8 or 3.3 V | 125 MHz; length-matched parallel bus |
 | DDR3 x16 | 16 DQ + 2 DQS + 2 DM + 14 address + 3 bank + 4 command + 2 CK + 2 CKE/ODT + 1 reset | ~46 | 1.5 V | Impedance-controlled; fly-by/termination |
-| Target I/O | 16–32 channels + 2 trigger + 2 clock | 20–36 | 1.8/2.5/3.3 V | Level shift and protection outside FPGA |
+| Target I/O | 16–32 ports x2 (split TX/RX) + 2 trigger + 2 clock | 36–68 | 3.3 V | Separate TX/RX buffers; TX enable from external GPIO expander |
 | FPGA configuration | QSPI 4–6 + done/init 2 + JTAG 4 | ~12 | 1.8/3.3 V | MCU can program/verify |
 | Power/measurement | I2C 2 + alerts 2 + enables 4 | ~8 | 3.3 V | MCU-side |
 | Debug/clocks | SWD 2 + UART 2 + clocks 2–4 | ~8 | 3.3 V | Service access |
-| **Total** | | **~130–150** | | Plus grounds and spares |
+| **Total** | | **~145–180** | | Plus grounds and spares |
 
 This favors devices with roughly 150+ usable I/O. A 150-I/O Artix-7 50T is
 workable but tight once DDR3 and target I/O are counted; GW5AT-60 PG484A (297),
@@ -312,7 +315,7 @@ matter for the MCU link, DDR capture, target I/O, and future headroom.
 | --- | --- | --- | --- | --- | --- | --- |
 | **Lattice ECP5-5G-85** | 84K LUT; 3.7 Mb BRAM; 156 DSP | 4× 5 Gbit/s; PCIe Gen2 | DDR3 up to 800 Mbit/s | 365 I/O; 3.3/2.5/1.8/1.5/1.2 V | 10×10 mm class | Open toolchain; lower SerDes/DDR than GW5AT-60 |
 | **Gowin GW5AT-60** | 59.9K LUT4; 2.1 Mb BSRAM; 118 DSP | 4× 12.5 Gbit/s; PCIe 2.0 | DDR3 (rate TBD) | 297 I/O; 143 LVDS pairs; banks to 3.3 V | 23×23 mm PG484A | Cost/China baseline; good I/O and SerDes |
-| **Gowin GW5AT-60 (UG225)** | 59.9K LUT4; 2.1 Mb BSRAM; 118 DSP | 4× 10.3125 Gbit/s | DDR3 x16 on common dev boards | 113 user I/O | 13×13 mm UG225 | Reduced/dev-board only; 116 raw baseline I/O does not fit |
+| **Gowin GW5AT-60 (UG225)** | 59.9K LUT4; 2.1 Mb BSRAM; 118 DSP | 4× 10.3125 Gbit/s | DDR3 x16 on common dev boards | 113 user I/O | 13×13 mm UG225 | Reduced/dev-board only; 132 raw baseline I/O does not fit (16-bit UHSIF + 8 split-TX/RX ports fits) |
 | **AMD Artix-7 50T** | 52K logic; 2.7 Mb RAM; 120 DSP | 4× 6.6 Gbit/s GTP; PCIe Gen2 | DDR3 (MIG) | ~150 I/O; 3.3 V HD | 15×15/23×23 mm | Mature; I/O tight for the full budget |
 | **AMD Artix UltraScale+ AU7P** | 81.9K system logic; 37.4K CLB LUT; 3.8 Mb BRAM; 216 DSP | 4× GTH, 12.5–16.3 Gbit/s; PCIe Gen4 | DDR4 via MIG (no hard controller listed) | 104 HP + 144 HD; HD to 3.3 V | 9×9 mm class | **Main signal-level upgrade**; 16 nm, better SerDes, small package; cost/BGA |
 | **AMD Spartan UltraScale+ SU35P** | 35.7K system logic; 16.3K CLB LUT; 1.7 Mb BRAM; 48 DSP | None | No hard memory controller; DDR3 via soft IP (verify) | 52 HP + 252 HD; HD to 3.3 V | Small BGA | High 3.3 V I/O and low cost; no SerDes/hard DDR |
@@ -351,7 +354,8 @@ fails resource, package, or signal-integrity checks.
 
 ### 3.5 Domestic availability shortlist
 
-The full baseline needs 116 FPGA I/O with direct 3.3 V pins. If
+The full baseline needs 132 FPGA I/O with split TX/RX 3.3 V ports (TX enable on an
+external GPIO expander). If
 GW5AT-LV60PG484 is hard to source, start with parts that are actually stocked in
 China:
 
@@ -367,21 +371,21 @@ China:
 
 **PGL50H** is the standout: 51,360 LUT4, 2,412 Kb BSRAM, 84 DSP, 304 I/O,
 4×6.375 Gbit/s HSST, DDR3 800, 484-ball 23×23 package, about ¥106–145, and
-thousands in stock. The 116 raw / 151 margin budget is 38.2% / 49.7% I/O,
+thousands in stock. The 132 raw / 172 margin budget is 43.4% / 56.6% I/O,
 44.4% LUT, 62.1% BRAM, 3.1% DSP — comfortable. Toolchain is Pango Design Suite
 (PDS); ALINX/Tronlong sell P50 core/dev boards.
 
 **GW5A-60** is the Gowin alternative: 60K LUT4, 2.1 Mb BSRAM, 118 DSP, 205–226
 I/O, 15×15 package, no SerDes (UHSIF does not need it), Gowin EDA. It fits the
-151 margin budget at 68.0% I/O and 70.5% BSRAM; it is the better choice if you
+172 margin budget at 76.1–83.9% I/O and 70.5% BSRAM; it is the better choice if you
 want the Gowin toolchain and a smaller package.
 
 **GW2A-55** is the low-cost older option: 54.7K LUT4, 2.5 Mb BSRAM, only 40 DSP,
 55 nm; verify the PG484 package I/O and DDR3 support.
 
 Too small for the full baseline: **EG4S20** (19.6K LUT, 1 Mb BRAM) and
-**PGL25G** (27K LUT, 1.08 Mb). **Efinix Ti60** has 169 I/O and no SerDes; it can
-fit 116 raw I/O but the 30% margin exceeds 169 I/O, and the dev board is expensive.
+**PGL25G** (27K LUT, 1.08 Mb). **Efinix Ti60** has 169 I/O and no SerDes; 132 raw
+I/O fits but the 172 margin exceeds 169 I/O, and the dev board is expensive.
 
 Imported/mature alternatives, if domestic stock fails: **ECP5-85
 LFE5U-85F-6BG381** (205 I/O, no SerDes, ~$24.68), **Artix-7 50T CSG324**
@@ -422,10 +426,10 @@ instrument:
 | Configuration | QSPI/SPI/JTAG, Pango PDS |
 | Price / stock | **¥108.97 at LCSC** (user check); ~¥106–145 elsewhere, thousands in stock |
 
-Resource fit at the 116 raw / 151 margin budget:
+Resource fit at the 132 raw / 172 margin budget:
 
-- LUT **44.4%**, BSRAM **62.1%**, DSP **3.1%**, I/O **49.7%**.
-- 304 I/O leaves room for 16 high-speed inputs + 8 outputs + trigger/clock +
+- LUT **44.4%**, BSRAM **62.1%**, DSP **3.1%**, I/O **56.6%**.
+- 304 I/O leaves room for 16 split-TX/RX ports (32 pins) + trigger/clock +
   configuration; the P50 core board exposes 195 3.3 V I/O, 113 voltage-adjustable
   I/O, and 12 1.5 V I/O.
 - 2.4 Mb BSRAM gives more margin than GW5AT-60 (2.1 Mb); 84 DSP is ample.
@@ -435,7 +439,9 @@ Caveats:
 - **No hard DDR controller.** The DDR3 controller is soft IP; budget LUT/BRAM and
   verify timing. Our 4K LUT soft-controller line is a placeholder for this.
 - **40 nm, 1.2 V core.** Power/thermal are higher than 22 nm GW5A/GW5AT; the
-  23×23 mm 1.0 mm-pitch BGA needs a serious PCB (the ALINX P50 board is 14 layers).
+  23×23 mm 1.0 mm-pitch BGA needs a serious PCB. Our board is confirmed
+  **6-layer**; verify that the stackup and fanout close timing (the ALINX P50
+  board uses 14 layers).
 - **Pango PDS toolchain**, not Gowin/Vivado; IP for DDR3/PCIe is vendor-specific.
 - No ADC and no hard memory controller; not a problem for this digital design.
 - 4 HSST lanes are useful future headroom but not required for the parallel UHSIF.
@@ -487,8 +493,9 @@ fallbacks if the baseline fails resource, package, or signal-integrity checks.
   toolchain/IP maturity; configuration time and bitstream size.
 - GW5AT-60 vs GW5AT-75: whether 60K LUT4 / 2.1 Mb BSRAM / 118 DSP is enough, or
   the 75K device is needed.
-- UG225 package: 113 user I/O versus 116 raw baseline; 16-bit UHSIF + 16 target
-  (100 I/O, 13 spare) fits; 32-bit UHSIF + 16 target (116) does not.
+- UG225 package: 113 user I/O versus 132 raw baseline; 16-bit UHSIF + 8 split-TX/RX
+  ports (100 I/O, 13 spare) fits; 16 ports (116) and the full 32-bit/16-port
+  baseline (132) do not.
   Confirm the UG225 dev board's exposed GPIO/headers; 4 GPIO or a 5-pair LVDS
   header is not enough to wire a 16/32-bit UHSIF link.
 - ECP5-85, Artix-7 50T, Ti60: alternative resource/toolchain comparison if the

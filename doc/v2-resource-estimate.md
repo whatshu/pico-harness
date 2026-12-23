@@ -17,7 +17,7 @@ The reproducible model is in
 | Capture memory | 256–512 MiB DDR3 |
 | USB3 stream | 200 MB/s sustained, 300 MB/s stretch |
 | PHEE | 64 rules, 16 states, 8 counters, 8 timers, 16 outputs, 16/64 rules in parallel |
-| Target I/O | 16 channels + trigger + SWD/UART/SPI/I2C |
+| Target I/O | 16 external ports (split TX/RX: 32 FPGA pins) + trigger + SWD/UART/SPI/I2C |
 | On-chip capture FIFO | 64 KiB (deep capture goes to DDR3) |
 
 The estimate assumes a soft DDR3 controller. If the GW5AT-60 DDR3 IP is hard, the
@@ -39,10 +39,15 @@ LUT/BRAM numbers improve; if it is a larger soft controller, they get worse.
 The PHEE block includes a small action serializer; a 64-byte response buffer adds
 roughly 1K LUT and 4 KiB BRAM, inside the 30% margin.
 
-I/O budget: 37 (UHSIF) + 46 (DDR3) + 20 (16 target channels + trigger/clock) +
-12 (config) + 1 (IRQ) + 0 (direct 3.3 V FPGA pins, internal OE) = **116 raw**,
-**151 with 30% spares**. The target is 3.3 V only; there is no external DIR/OE.
-See [v2-io-frontend.md](v2-io-frontend.md) for the protection topology.
+I/O budget: 37 (UHSIF) + 46 (DDR3) + 36 (16 split-TX/RX data ports + trigger/clock)
++ 12 (config) + 1 (IRQ) + 0 (TX_EN on external GPIO expander) = **132 raw**,
+**172 with 30% spares**. The target is 3.3 V only; each port uses 2 FPGA pins
+(TX/RX) with separate buffers, and TX enable is controlled by an external GPIO
+expander. If trigger/clock are also split into TX/RX pairs, target is 40 pins
+(136 raw / 177 margin). All active front-end buffers stay on the mainboard; the
+BTB-connected IO daughterboard is passive form-factor adaptation only and does
+not change the FPGA pin count. See [v2-io-frontend.md](v2-io-frontend.md) for the
+protection topology.
 
 ## 3. GW5AT-60 utilization
 
@@ -54,29 +59,30 @@ PG484A package has 297 I/O; the UG225 package has **113 I/O**.
 | LUT4 | 22,807 | 59,904 | **38.1%** |
 | BSRAM | 187.2 KiB (1.46 Mb) | 265.5 KiB (2.07 Mb) | **70.5%** |
 | DSP | 2.6 | 118 | **2.2%** |
-| I/O (PG484A) | 151 | 297 | **50.8%** |
-| I/O (UG225) | 151 | 113 | **133.6%** |
+| I/O (PG484A) | 172 | 297 | **57.9%** |
+| I/O (UG225) | 172 | 113 | **152.2%** |
 
 ## 3.1 UG225 package check
 
 The **GW5AT-LV60UG225** package is 13×13 mm with 113 user I/O and 4×10.3125 Gbit/s
-transceivers. The full baseline needs 116 FPGA I/O before any spare margin, so
-**UG225 cannot carry the full 32-bit UHSIF + DDR3 x16 + 16 target-channel design**.
+transceivers. The full baseline needs 132 FPGA I/O before any spare margin, so
+**UG225 cannot carry the full 32-bit UHSIF + DDR3 x16 + 16 split-TX/RX target
+ports design**.
 
 | Configuration | UHSIF | Target | DDR3 | Config+IRQ | FPGA I/O | UG225 (113) |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| 32-bit + 16 target (baseline) | 37 | 20 | 46 | 13 | 116 | **102.7%** — no |
-| 32-bit + 8 target | 37 | 12 | 46 | 13 | 108 | 95.6% — 5 spare |
-| 16-bit + 16 target | 21 | 20 | 46 | 13 | 100 | 88.5% — 13 spare |
-| 16-bit + 8 target | 21 | 12 | 46 | 13 | 92 | 81.4% — 21 spare |
+| 32-bit + 16 target (baseline) | 37 | 36 | 46 | 13 | 132 | **116.8%** — no |
+| 32-bit + 8 target | 37 | 20 | 46 | 13 | 116 | **102.7%** — no |
+| 16-bit + 16 target | 21 | 36 | 46 | 13 | 116 | **102.7%** — no |
+| 16-bit + 8 target | 21 | 20 | 46 | 13 | 100 | 88.5% — 13 spare |
 
 Notes:
 
 - 16-bit UHSIF at 125 MHz is 250 MB/s theoretical; the 200 MB/s baseline is 80%
   utilization, so 16-bit is marginal, not comfortable.
-- The 30% I/O margin is not achievable on UG225; 16-bit UHSIF + 16 target fits at
-  100 I/O with 13 spare, but the full 32-bit/16-channel baseline is 116 and does
-  not fit.
+- The 30% I/O margin is not achievable on UG225; 16-bit UHSIF + 8 split-TX/RX
+  target ports fits at 100 I/O with 13 spare, but 16 ports need 116 and the full
+  32-bit/16-port baseline is 132, so neither fits.
 - The common UG225 dev boards do not expose a 16/32-bit UHSIF header: the
   DK_START board has only 4 GPIO at 1.8 V, and the DK_VIDEO board exposes a
   5-pair LVDS interface plus six control signals. They are useful for PHEE, DDR3,
@@ -114,26 +120,26 @@ Key findings:
 
 | Device | LUT | BRAM | DSP | I/O |
 | --- | ---: | ---: | ---: | ---: |
-| **GW5AT-60 (PG484A)** | 38.1% | 70.5% | 2.2% | 50.8% |
-| **GW5AT-60 (UG225)** | 38.1% | 70.5% | 2.2% | **133.6%** |
+| **GW5AT-60 (PG484A)** | 38.1% | 70.5% | 2.2% | 57.9% |
+| **GW5AT-60 (UG225)** | 38.1% | 70.5% | 2.2% | **152.2%** |
 | GW5A-25 | **99.0%** | **148.6%** | 9.3% | n/a |
-| ECP5-45 | 51.8% | 77.0% | 3.6% | 53.0% |
-| ECP5-85 (LFE5U-85F-6BG381) | 27.2% | 40.0% | 1.7% | 73.7% |
-| Artix-7 35T | 69.1% | 83.2% | 2.9% | 71.9% |
+| ECP5-45 | 51.8% | 77.0% | 3.6% | 60.4% |
+| ECP5-85 (LFE5U-85F-6BG381) | 27.2% | 40.0% | 1.7% | 83.9% |
+| Artix-7 35T | 69.1% | 83.2% | 2.9% | 81.9% |
 | Artix-7 50T | 43.7% | 55.5% | 2.2% | n/a |
 
 Interpretation:
 
-- The I/O column uses the +30% margin budget. **UG225 is 133.6%** (116 raw I/O is
-  102.7% of 113), so it cannot carry the full baseline.
+- The I/O column uses the +30% margin budget (172). **UG225 is 152.2%** (132 raw
+  I/O is 116.8% of 113), so it cannot carry the full baseline.
 - **GW5A-25 cannot fit** the default model (LUT 99%, BSRAM 149%). It is only a
   candidate for a reduced PHEE/FIFO design.
-- **ECP5-45** fits but is tight on BSRAM (77%) and I/O (53%); it is a cross-vendor
+- **ECP5-45** fits but is tight on BSRAM (77%) and I/O (60%); it is a cross-vendor
   alternative, not a clear cost win once toolchain/board work is counted.
-- **Artix-7 35T** is tight on BSRAM (83%) and I/O (72%); not a comfortable fit
+- **Artix-7 35T** is tight on BSRAM (83%) and I/O (82%); not a comfortable fit
   for the full model.
 - **GW5AT-60 PG484A** has the most balanced headroom: LUT 38%, BSRAM 70.5%,
-  DSP 2.2%, I/O 50.8%. The 60K device is justified by BSRAM/I/O, not by LUT.
+  DSP 2.2%, I/O 57.9%. The 60K device is justified by BSRAM/I/O, not by LUT.
 - The ECP5-85 row is `LFE5U-85F-6BG381`: 205 I/O, no SerDes, -6 (slowest) speed
   grade, ~$24.68 single-unit. Verify 125 MHz UHSIF and DDR3 800 timing at -6;
   `LFE5UM-85F` adds 3.2 Gbit/s SerDes if needed.
@@ -142,12 +148,12 @@ Interpretation:
 
 | Device | LUT | BSRAM | DSP | I/O | Verdict |
 | --- | ---: | ---: | ---: | ---: | --- |
-| **Pango PGL50H-6IFBG484** | 44.4% | 62.1% | 3.1% | 49.7% | Best all-round domestic; 304 I/O |
-| **Gowin GW5A-60** | 38.0% | 70.5% | 2.2% | 68.0% | Gowin route; 15×15, no SerDes |
+| **Pango PGL50H-6IFBG484** | 44.4% | 62.1% | 3.1% | 56.6% | Best all-round domestic; 304 I/O |
+| **Gowin GW5A-60** | 38.0% | 70.5% | 2.2% | 76.1–83.9% | Gowin route; 15×15, no SerDes; 226–205 I/O |
 | **Gowin GW2A-55** | 41.7% | 59.4% | 6.5% | n/a | 55 nm budget; package-dependent I/O |
-| **Anlogic EG4S20** | 116.4% | 146.3% | 8.9% | 78.2% | Too small for the full design |
-| **Pango PGL25G** | 84.2% | 138.7% | 6.5% | 114.4% | LUT/BRAM too tight |
-| **Efinix Ti60** | 36.8% | 57.2% | 1.6% | 89.3% | I/O tight for 30% margin; no SerDes |
+| **Anlogic EG4S20** | 116.4% | 146.3% | 8.9% | 89.1% | Too small for the full design |
+| **Pango PGL25G** | 84.2% | 138.7% | 6.5% | 130.3% | LUT/BRAM too tight |
+| **Efinix Ti60** | 36.8% | 57.2% | 1.6% | 101.8% | I/O exceeds 30% margin; no SerDes |
 
 ## 6. MCU budget
 
@@ -214,8 +220,8 @@ or `--hard-ddr` to explore scenarios.
 - The model assumes a soft DDR3 controller and a 64 KiB on-chip FIFO. Confirm the
   Gowin DDR3 IP and the actual capture FIFO requirement.
 - The full-I/O number assumes PG484A (297 I/O). UG225 has only 113 user I/O; it can
-  fit 16-bit UHSIF + 16 target (100 I/O, 13 spare), but not the full 32-bit/16-channel
-  baseline (116 I/O).
+  fit 16-bit UHSIF + 8 split-TX/RX target ports (100 I/O, 13 spare), but not 16
+  ports (116 I/O) or the full 32-bit/16-port baseline (132 I/O).
 - Exact UHSIF signal names, polarity, and setup/hold must come from the WCH EVT
   UHSIF timing manual.
 - Synthesis, place-and-route, timing closure, and board signal integrity are the

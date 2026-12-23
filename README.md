@@ -31,14 +31,21 @@ are in [v2-mainboard.md](doc/v2-mainboard.md), [phee.md](doc/phee.md),
 [php-package.md](doc/php-package.md), and
 [v2-hardware-options.md](doc/v2-hardware-options.md). The baseline is
 **CH32H417QEU6 + GW5AT-60**; the resource estimate shows 38.1% LUT, 70.5% BSRAM,
-2.2% DSP, and 50.8% I/O with 30% margin on PG484A. **PGL50H-6IFBG484** is now the
+2.2% DSP, and 57.9% I/O with 30% margin on PG484A. **PGL50H-6IFBG484** is now the
 primary domestic candidate: LCSC stock at **¥108.97**, 51.4K LUT4, 2.4 Mb BSRAM,
-84 DSP, 304 I/O, and 44.4% LUT / 62.1% BSRAM / 49.7% I/O at the 151-I/O margin.
+84 DSP, 304 I/O, and 44.4% LUT / 62.1% BSRAM / 56.6% I/O at the 172-I/O margin.
 UG225 has only 113 user I/O and cannot carry the full 32-bit UHSIF + 16
-target-channel design. The target is 3.3 V only; each channel is a direct FPGA pin with software `OE`.
+target-port design. The target is 3.3 V only on a **confirmed 6-layer PCB**;
+each external I/O port uses **two FPGA pins** (separate TX/RX buffers on the same
+port pin), with **TX enable from an external GPIO expander**, so input and output
+can run simultaneously for active probing. All active I/O front-end logic stays
+on the **normal-size mainboard**; a **BTB connector** links the protected port
+nodes to interchangeable **passive IO daughterboards** that only adapt
+connector/form factor (one option is a Pico2 middle-board with bottom GPIO male,
+top GPIO female pass-through, and PH breakout).
 The external protection/loopback rules are in
-[v2-io-frontend.md](doc/v2-io-frontend.md); the selected 16-channel BOM and
-Pico-style connector plan are in
+[v2-io-frontend.md](doc/v2-io-frontend.md); the selected 16-port split-TX/RX BOM
+and BTB/passive IO daughterboard plan are in
 [v2-io-driver-selection.md](doc/v2-io-driver-selection.md) and
 [v2-connector.md](doc/v2-connector.md).
 
@@ -80,8 +87,8 @@ and [Claude/Codex MCP setup](host/mcp/README.md).
 | [v2-hardware-options.md](doc/v2-hardware-options.md) | Confirmed selection (CH32H417QEU6 + GW5AT-60) and MCU/FPGA candidate comparison |
 | [v2-resource-estimate.md](doc/v2-resource-estimate.md) | FPGA/MCU resource estimate for the confirmed v2.0 baseline, with a reproducible model |
 | [v2-io-frontend.md](doc/v2-io-frontend.md) | External isolated receivers/drivers, level translation, protection, and FPGA output drive |
-| [v2-io-driver-selection.md](doc/v2-io-driver-selection.md) | Selected 16-channel 3.3 V direct-pin IO BOM, protection, test plan |
-| [v2-connector.md](doc/v2-connector.md) | Pico-style 2×20 header, expansion headers, board-size constraint |
+| [v2-io-driver-selection.md](doc/v2-io-driver-selection.md) | Selected 16-port split-TX/RX 3.3 V IO, GPIO-expander TX_EN, protection, test plan |
+| [v2-connector.md](doc/v2-connector.md) | Normal-size 6-layer mainboard, BTB to passive IO daughterboards, Pico2 middle-board option |
 | [probe-upstream.md](doc/probe-upstream.md) · [probe-logic-analyzer.md](doc/probe-logic-analyzer.md) | Source provenance and license attribution |
 
 Source is organized under `firmware/` (Debug, Work library and fixtures),

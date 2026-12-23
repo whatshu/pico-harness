@@ -44,7 +44,9 @@ class Params:
     # Board I/O groups (approximate)
     io_uhsif: int = 37
     io_ddr: int = 46
-    io_target: int = 20
+    # 16 external data ports x 2 FPGA pins (split TX/RX) + 4 trigger/clock.
+    # TX-enable lines are on an external GPIO expander, not FPGA pins.
+    io_target: int = 36
     io_config: int = 12
     io_irq: int = 1
     io_frontend: int = 0
@@ -246,7 +248,7 @@ def render_markdown(p: Params) -> str:
                 ["DDR controller", "hard" if p.hard_ddr else "soft"],
                 ["Codec protocols", str(p.codec_protocols)],
                 ["UHSIF", f"{p.uhsif_width}-bit @ {p.uhsif_mhz} MHz"],
-                ["Front-end DIR/OE", str(p.io_frontend)],
+                ["Front-end FPGA DIR/OE (TX_EN on GPIO expander)", str(p.io_frontend)],
                 ["Design margin", f"{p.margin:.0%}"],
             ],
         )
@@ -337,9 +339,10 @@ def render_markdown(p: Params) -> str:
     )
     out.append(
         "- Package I/O matters: UG225 has 113 user I/O, so the full 32-bit UHSIF + "
-        "DDR3 x16 + 16 target-channel budget (116 raw with direct 3.3 V pins) does not fit. PG484A (297 I/O) "
-        "is required for the full baseline; UG225 can fit 16-bit UHSIF + 16 target "
-        "(100 raw) but not 32-bit UHSIF + 16 target (116 raw)."
+        "DDR3 x16 + 16 split-TX/RX target-channel budget (132 raw) does not fit. "
+        "PG484A (297 I/O) is required for the full baseline; UG225 can fit 16-bit "
+        "UHSIF + 8 split-TX/RX target ports (100 raw), but not 16-bit UHSIF + 16 "
+        "ports (116 raw) or the full 132-raw baseline."
     )
     return "\n".join(out) + "\n"
 

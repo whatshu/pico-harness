@@ -8,13 +8,16 @@
 **确认选型（2026-12-07）：CH32H417 + GW5AT。** 设计基线为
 **CH32H417QEU6**（QFN128）和 **GW5AT-60**（**PG484A** 封装）。
 [v2-resource-estimate.md](v2-resource-estimate.md) 的资源估算显示，30% 余量下
-LUT 38.1%、BSRAM 70.5%、DSP 2.2%、I/O 50.8%。信号级复审（第 3.4 节）把 Artix
+LUT 38.1%、BSRAM 70.5%、DSP 2.2%、I/O 57.9%。信号级复审（第 3.4 节）把 Artix
 UltraScale+ AU7P 和 PolarFire MPF100T 记为退路/升级，不是基线。
 
 **封装限制：** **UG225** 封装只有 **113 个用户 I/O**。完整基线在任何备用余量前
-就需要 116 个 FPGA I/O，因此 UG225 无法承载 32 位 UHSIF + DDR3 x16 + 16 路目标
-通道。UG225 可放 16 位 UHSIF + 16 路目标（100 I/O，13 备用）；32 位/16 通道是
-116，放不下。完整功能板应使用 **PG484A（297 I/O）**；UG225
+就需要 132 个 FPGA I/O，因此 UG225 无法承载 32 位 UHSIF + DDR3 x16 + 16 个
+分离 TX/RX 目标口。UG225 可放 16 位 UHSIF + 8 个分离 TX/RX 目标口（100 I/O，
+13 备用）；16 口需要 116，放不下。PCB 确认采用**六层板**；每个目标口使用
+2 个 FPGA 引脚（TX/RX 独立 buffer 同时接同一端口引脚），TX enable 走外置 GPIO
+expander，支持主动式探测。完整功能板应使用 **PG484A（297 I/O）** 或
+PGL50H（304 I/O）；UG225
 开发板是 PHEE/DDR3/资源验证载体，不是完整 UHSIF 链路。
 
 下列数字来自厂商声明或社区测量，尚未在 PicoHarness v2.0 板卡上做台架验证。它们
@@ -45,7 +48,7 @@ UltraScale+ AU7P 和 PolarFire MPF100T 记为退路/升级，不是基线。
 - 16 路数字通道 @100 MS/s（1.6 GSa/s 聚合），或 8 路 @200 MS/s，聚合相同。
 - 256–512 MiB DDR3 采集；200 MB/s 持续 USB3 流，300 MB/s 作为冲刺。
 - PHEE 32–64 条规则、16 个状态、8 个计数器、8 个定时器、16 个输出。
-- 16 路目标 I/O，加触发输入/输出、SWD/UART/SPI/I2C 和目标供电/测量。
+- 16 个目标口（分离 TX/RX，32 个 FPGA 引脚），加触发输入/输出、SWD/UART/SPI/I2C 和目标供电/测量。
 
 不作为基线：16 路 @200 MS/s（3.2 GSa/s）、1 GiB 采集、300+ MB/s 流。这些是
 冲刺目标，会直接推高 FPGA/DDR/USB 成本。
@@ -112,7 +115,7 @@ MCU 需要为 USB3 栈加协议/包管理留余量，但不需要 1 GHz 应用�
 
 对基线，仅看 LUT 时 **35K–45K LUT** 是性价比甜点。但
 [v2-resource-estimate.md](v2-resource-estimate.md) 的详细模型显示，GW5AT-60 在
-30% 余量下 LUT 38.1%、BSRAM 70.5%、DSP 2.2%、I/O 50.8%。算上 BSRAM 和 I/O，
+30% 余量下 LUT 38.1%、BSRAM 70.5%、DSP 2.2%、I/O 57.9%。算上 BSRAM 和 I/O，
 ECP5-45（BSRAM 77%）、Artix-7 35T（BSRAM 83%、I/O 89%）偏紧，GW5A-25 放不下
 默认模型。因此 GW5AT-60 是合理匹配，不是大幅超越；已确认。跨厂商 35K–45K 器件
 保留为退路，不是改选理由。
@@ -234,7 +237,7 @@ MCU 与 MPU/ABI 设计验证后再加。
 | --- | --- | --- | --- | --- |
 | UHSIF 到 MCU | 32 数据 + PCLK + 2 控制 + 2 ready/IRQ | 37 | 1.8 或 3.3 V | 125 MHz；等长并口 |
 | DDR3 x16 | 16 DQ + 2 DQS + 2 DM + 14 地址 + 3 bank + 4 命令 + 2 CK + 2 CKE/ODT + 1 复位 | 约 46 | 1.5 V | 阻抗控制；fly-by/端接 |
-| 目标 I/O | 16–32 通道 + 2 触发 + 2 时钟 | 20–36 | 1.8/2.5/3.3 V | 电平转换和保护在 FPGA 外 |
+| 目标 I/O | 16–32 口 ×2（分离 TX/RX）+ 2 触发 + 2 时钟 | 36–68 | 3.3 V | 独立 TX/RX buffer；TX enable 来自外置 GPIO expander |
 | FPGA 配置 | QSPI 4–6 + done/init 2 + JTAG 4 | 约 12 | 1.8/3.3 V | MCU 可编程/校验 |
 | 供电/测量 | I2C 2 + 告警 2 + 使能 4 | 约 8 | 3.3 V | MCU 侧 |
 | 调试/时钟 | SWD 2 + UART 2 + 时钟 2–4 | 约 8 | 3.3 V | 服务访问 |
@@ -272,7 +275,7 @@ CH32H417 UHSIF 的代表性信号；布局前需按 WCH EVT UHSIF 时序手册�
 | --- | --- | --- | --- | --- | --- | --- |
 | **Lattice ECP5-5G-85** | 84K LUT；3.7 Mb BRAM；156 DSP | 4× 5 Gbit/s；PCIe Gen2 | DDR3 最高 800 Mbit/s | 365 I/O；3.3/2.5/1.8/1.5/1.2 V | 10×10 mm 级 | 开源工具链；SerDes/DDR 低于 GW5AT-60 |
 | **Gowin GW5AT-60** | 59.9K LUT4；2.1 Mb BSRAM；118 DSP | 4× 12.5 Gbit/s；PCIe 2.0 | DDR3（速率待定） | 297 I/O；143 对 LVDS；bank 到 3.3 V | 23×23 mm PG484A | 成本/中国供应基线；I/O 和 SerDes 好 |
-| **Gowin GW5AT-60（UG225）** | 59.9K LUT4；2.1 Mb BSRAM；118 DSP | 4× 10.3125 Gbit/s | 常见开发板为 DDR3 x16 | 113 用户 I/O | 13×13 mm UG225 | 仅缩减/开发板；116 原始基线 I/O 放不下 |
+| **Gowin GW5AT-60（UG225）** | 59.9K LUT4；2.1 Mb BSRAM；118 DSP | 4× 10.3125 Gbit/s | 常见开发板为 DDR3 x16 | 113 用户 I/O | 13×13 mm UG225 | 仅缩减/开发板；132 原始基线 I/O 放不下（16 位 UHSIF + 8 个分离 TX/RX 口可放） |
 | **AMD Artix-7 50T** | 52K 逻辑；2.7 Mb RAM；120 DSP | 4× 6.6 Gbit/s GTP；PCIe Gen2 | DDR3（MIG） | 约 150 I/O；3.3 V HD | 15×15/23×23 mm | 成熟；I/O 对完整预算偏紧 |
 | **AMD Artix UltraScale+ AU7P** | 81.9K 系统逻辑；37.4K CLB LUT；3.8 Mb BRAM；216 DSP | 4× GTH，12.5–16.3 Gbit/s；PCIe Gen4 | DDR4 通过 MIG（未见硬核控制器） | 104 HP + 144 HD；HD 到 3.3 V | 9×9 mm 级 | **主要信号升级**；16 nm、SerDes 更好、封装小；成本/BGA |
 | **AMD Spartan UltraScale+ SU35P** | 35.7K 系统逻辑；16.3K CLB LUT；1.7 Mb BRAM；48 DSP | 无 | 无硬核存储控制器；DDR3 走软 IP（需验证） | 52 HP + 252 HD；HD 到 3.3 V | 小 BGA | 3.3 V I/O 多、成本低；无 SerDes/硬核 DDR |
@@ -306,7 +309,8 @@ AU7P、MPF100T 和 35K–45K 器件保留为退路，只有在基线资源/封�
 
 ### 3.5 国产优先供货表
 
-完整基线含 3.3 V 直连引脚需要 116 个 FPGA I/O。如果 GW5AT-LV60PG484 难买，优先
+完整基线含分离 TX/RX 3.3 V 端口（TX enable 走外置 GPIO expander）需要 132 个
+FPGA I/O。如果 GW5AT-LV60PG484 难买，优先
 看国内实际有货的器件：
 
 | 器件 | 逻辑/BRAM | DSP | SerDes | 用户 I/O | 封装 | 价格/供货 | 判断 |
@@ -321,19 +325,19 @@ AU7P、MPF100T 和 35K–45K 器件保留为退路，只有在基线资源/封�
 
 **PGL50H 是最突出的国产选择**：51,360 LUT4、2,412 Kb BSRAM、84 DSP、304 I/O、
 4×6.375 Gbit/s HSST、DDR3 800、484 球 23×23 封装，约 ¥106–145，且数千片库存。
-116 原始 / 151 含余量占 304 的 38.2% / 49.7%；LUT 44.4%、BRAM 62.1%、
+132 原始 / 172 含余量占 304 的 43.4% / 56.6%；LUT 44.4%、BRAM 62.1%、
 DSP 3.1%，余量舒适。工具链是 Pango Design Suite（PDS）；ALINX/Tronlong 有
 P50 核心板/开发板。
 
 **GW5A-60** 是 Gowin 路线：60K LUT4、2.1 Mb BSRAM、118 DSP、205–226 I/O、
-15×15 封装、无 SerDes（UHSIF 不需要），Gowin EDA。151 含余量下 I/O 68.0%、
+15×15 封装、无 SerDes（UHSIF 不需要），Gowin EDA。172 含余量下 I/O 76.1–83.9%、
 BSRAM 70.5%，能放下；想要 Gowin 工具链和小封装就选它。
 
 **GW2A-55** 是低价老选项：54.7K LUT4、2.5 Mb BSRAM、只有 40 DSP、55 nm；
 需确认 PG484 封装 I/O 和 DDR3 支持。
 
 完整基线放不下：**EG4S20**（19.6K LUT、1 Mb BRAM）和 **PGL25G**（27K LUT、
-1.08 Mb）。**Efinix Ti60** 有 169 I/O、无 SerDes，116 原始 I/O 能占 169 的 68.6%，但 30% 含余量 151/169=89.3%，余量
+1.08 Mb）。**Efinix Ti60** 有 169 I/O、无 SerDes，132 原始 I/O 能占 169 的 78.1%，但 30% 含余量 172/169=101.8%，余量
 很小，开发板也贵。
 
 国产缺货时的进口/成熟替代：**ECP5-85 LFE5U-85F-6BG381**（205 I/O、无 SerDes、
@@ -372,10 +376,10 @@ PGL50H 是 Logos 系列（40 nm），I/O/BRAM 组合很适合这台仪器：
 | 配置 | QSPI/SPI/JTAG，Pango PDS |
 | 价格/库存 | **立创 ¥108.97**（用户确认）；其他渠道约 ¥106–145，数千片库存 |
 
-按 116 原始 / 151 含余量预算：
+按 132 原始 / 172 含余量预算：
 
-- LUT **44.4%**、BSRAM **62.1%**、DSP **3.1%**、I/O **49.7%**。
-- 304 I/O 足够 16 路高速输入 + 8 路输出 + 触发/时钟 + 配置；P50 核心板引出
+- LUT **44.4%**、BSRAM **62.1%**、DSP **3.1%**、I/O **56.6%**。
+- 304 I/O 足够 16 个分离 TX/RX 口（32 脚）+ 触发/时钟 + 配置；P50 核心板引出
   195 个 3.3 V I/O、113 个电压可调 I/O、12 个 1.5 V I/O。
 - 2.4 Mb BSRAM 比 GW5AT-60（2.1 Mb）余量更大；84 DSP 足够。
 
@@ -384,7 +388,8 @@ PGL50H 是 Logos 系列（40 nm），I/O/BRAM 组合很适合这台仪器：
 - **没有硬核 DDR 控制器。** DDR3 是软 IP，要占 LUT/BRAM 并验证时序；资源估算里
   4K LUT 的软控制器只是占位。
 - **40 nm、1.2 V 内核。** 功耗/热高于 22 nm GW5A/GW5AT；23×23 mm、1.0 mm 间距
-  BGA 需要认真做 PCB（ALINX P50 核心板是 14 层）。
+  BGA 需要认真做 PCB。我们的板确认采用**六层板**，需验证叠层和扇出能收敛时序
+  （ALINX P50 核心板是 14 层）。
 - **Pango PDS 工具链**，不是 Gowin/Vivado；DDR3/PCIe IP 是厂商专用。
 - 无 ADC、无硬核存储控制器；对当前数字设计不是问题。
 - 4 路 HSST 是未来余量，并行 UHSIF 用不到。
@@ -431,8 +436,9 @@ GW5AT-60 多，价格/供货比 PG484A 好。GW5A-60 仍是 Gowin/小封装备�
   时间与 bitstream 大小。
 - GW5AT-60 vs GW5AT-75：60K LUT4 / 2.1 Mb BSRAM / 118 DSP 是否足够，还是需要
   75K 器件。
-- UG225 封装：113 用户 I/O vs 116 原始基线；16 位 UHSIF + 16 目标可放
-  （100 I/O，13 备用）；32 位 UHSIF + 16 目标（116）放不下。确认 UG225
+- UG225 封装：113 用户 I/O vs 132 原始基线；16 位 UHSIF + 8 个分离 TX/RX 口
+  可放（100 I/O，13 备用）；16 口（116）和完整 32 位/16 口基线（132）放不下。
+  确认 UG225
   开发板引出的 GPIO/排针；4 个 GPIO 或 5 对 LVDS 不够接 16/32 位 UHSIF 链路。
 - ECP5-85、Artix-7 50T、Ti60：基线验证失败时的替代资源/工具链比较。
 - DDR3/LPDDR4 布线与控制器 IP；板层叠和 125/160 MHz 信号完整性。

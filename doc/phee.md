@@ -73,8 +73,8 @@ state and the event; it may transition state and fire actions.
 | `TRIGGER` | Capture trigger: mark sample index, timestamp, reason |
 | `OUTPUT` | Drive a pin or bus to a value |
 | `PULSE` | Drive a pulse with a programmed width |
-| `DRIVE` / `RELEASE` | Enable/disable the output driver; `RELEASE` returns to Hi-Z |
-| `TURNAROUND` | Disable the driver, insert a guard time, then enable the new direction |
+| `DRIVE` / `RELEASE` | Enable/disable the TX path; `RELEASE` returns the port to Hi-Z (TX_EN via GPIO expander) |
+| `TURNAROUND` | Disable the TX driver, insert a guard time, then listen or enable the new direction |
 | `SEND` | Start a serializer/pattern engine from a data buffer; non-blocking |
 | `SEND_WAIT` | Like `SEND`, but stalls this rule until the buffer drains |
 | `WAIT_IDLE` | Wait (bounded) for the bus/pin to be idle before driving |
@@ -88,8 +88,13 @@ Actions are queued in a fixed action table; an action cannot allocate memory or
 wait for the host. `SEND` is deliberately non-blocking: it enqueues a response and
 lets the serializer drain it while other rules continue to evaluate. `SEND_WAIT`
 is for protocols where the rule must not advance until the response is complete.
-A pin is either input or output at a given time; `TURNAROUND` changes `OE` with a
-guard time, and the engine never enables both directions on the same pin.
+A port is either input or output at a given time; `TURNAROUND` changes the driver
+state with a guard time. In the selected v2 hardware each external port has
+**separate TX and RX paths (two FPGA pins)**: TX drives a transmitter enabled by
+an external GPIO expander, and RX remains connected through a high-Z receiver so
+PHEE can monitor the real node and support active probing. For shared half-duplex
+buses, TX_EN must be disabled while listening; because the expander is slow, fast
+per-event turnaround needs a fast enable path (open question).
 
 ## 4. Execution pipeline
 
@@ -293,6 +298,11 @@ state FIRE:
 
 ### 10.5 Same-pin request/response
 
+Hardware note: the example keeps the logical same-port semantics; in the selected
+v2 hardware the TX and RX paths use separate FPGA pins and the RX path stays
+connected. `release(DATA)` disables the TX buffer via its GPIO-expander enable
+(TX_EN), returning the port to Hi-Z.
+
 ```text
 rule reply when token(UART, 0xAA)
     wait_idle(DATA, timeout=10us)
@@ -319,9 +329,9 @@ These examples are illustrative; final syntax and opcodes are open.
 - The program is bounded and CRC-checked; a failed load leaves the previous
   program active.
 - The MCU can always reset PHEE and force outputs safe, even if PHEE is wedged.
-- Same-pin direction changes use a guard time; a collision detector (readback,
-  current limit, or open-drain wired-AND) aborts the response if the target also
-  drives.
+- Shared-bus direction changes use a guard time; a collision detector (readback
+  through the always-connected RX path, current limit, or open-drain wired-AND)
+  aborts the response if the target also drives.
 
 ## 12. Open questions
 
@@ -332,8 +342,8 @@ These examples are illustrative; final syntax and opcodes are open.
 5. Timestamp width and tick source (1 ns vs sample clock).
 6. How much event history to keep on-chip vs stream to the MCU.
 7. DSL surface and whether to support a graphical rule editor.
-8. Same-pin arbitration: guard time, collision detection, and open-drain support
-   for I²C/1-Wire.
+8. Shared-port arbitration: guard time, collision detection, open-drain support
+   for I²C/1-Wire, and TX_EN timing (GPIO expander vs fast FPGA enable).
 9. Event-to-output latency budget for the target protocols (UART/SPI/I²C).
 10. Formal verification/coverage targets for the rule engine.
 
