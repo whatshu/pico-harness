@@ -32,7 +32,7 @@ are in [v2-mainboard.md](doc/v2-mainboard.md), [phee.md](doc/phee.md),
 [v2-hardware-options.md](doc/v2-hardware-options.md). The baseline is
 **CH32H417QEU6 + GW5AT-60**; the resource estimate shows 38.1% LUT, 70.5% BSRAM,
 2.2% DSP, and 57.9% I/O with 30% margin on PG484A. **PGL50H-6IFBG484** is now the
-primary domestic candidate: LCSC stock at **¥108.97**, 51.4K LUT4, 2.4 Mb BSRAM,
+primary domestic candidate: **¥108.97** at LCSC on 2026-12-07, 51.4K LUT4, 2.4 Mb BSRAM,
 84 DSP, 304 I/O, and 44.4% LUT / 62.1% BSRAM / 56.6% I/O at the 172-I/O margin.
 UG225 has only 113 user I/O and cannot carry the full 32-bit UHSIF + 16
 target-port design. The target is 3.3 V only on a **confirmed 6-layer PCB**;
@@ -48,6 +48,12 @@ The external protection/loopback rules are in
 and BTB/passive IO daughterboard plan are in
 [v2-io-driver-selection.md](doc/v2-io-driver-selection.md) and
 [v2-connector.md](doc/v2-connector.md).
+
+The [wireless and power design](doc/v2-wifi-power.md) uses **ESP32-C3**
+on CH32 SPI with an FPC antenna and onboard pouch battery management.
+Initial wireless targets are control, status and four simultaneous 115200 baud
+serial ports. High-rate capture stays on USB3. The [preliminary BOM](doc/v2-bom.md)
+includes a repricing script for a 100-set build.
 
 ## Build and run
 
@@ -82,6 +88,8 @@ and [Claude/Codex MCP setup](host/mcp/README.md).
 | [esp32-bit-pirate-reference.md](doc/esp32-bit-pirate-reference.md) | Protocol and host-link patterns from ESP32 Bit Pirate, as a v2.0 reference |
 | [glasgow-reference.md](doc/glasgow-reference.md) | MCU + FPGA applet/packaging patterns from Glasgow, as a v2.0 reference |
 | [v2-mainboard.md](doc/v2-mainboard.md) | v2.0 requirements and architecture: USB-C, USB3 MCU, FPGA, PHEE, PHP |
+| [v2-bom.md](doc/v2-bom.md) | Mainboard, passive adapter, battery and assembly costs with itemized CSV and estimator |
+| [v2-wifi-power.md](doc/v2-wifi-power.md) | Wi-Fi cost and wiring, FPC antenna, serial throughput, pouch pack power path and runtime |
 | [phee.md](doc/phee.md) | PHEE event-engine model, program format, timing, and MCU interface |
 | [php-package.md](doc/php-package.md) | PHP application package: manifest, lifecycle, dynamic loading, security |
 | [v2-hardware-options.md](doc/v2-hardware-options.md) | Confirmed selection (CH32H417QEU6 + GW5AT-60) and MCU/FPGA candidate comparison |

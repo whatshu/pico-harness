@@ -39,6 +39,12 @@ IO daughterboard (passive, interchangeable)
   the BTB, so the daughterboard only routes the protected node to the external
   connector.
 
+Reserve mainboard space for the [Wi-Fi and battery option](v2-wifi-power.md).
+Provide coax access to the module, a plastic FPC mounting area away from USB3
+and pouch foil, and a keyed three-contact pack connector with strain relief.
+Keep BAT, NTC and the radio bus off the BTB. Four full-duplex UARTs without
+flow-control lines use eight existing 3.3 V ports.
+
 ## 2. Pin budget (unchanged by the BTB split)
 
 The BTB split does not change FPGA pin usage: 16 data ports × 2 FPGA pins = 32

@@ -178,8 +178,10 @@ Notes:
 Why QEU6 first:
 
 - A 32-bit UHSIF plus a few control/clock pins, USB-C/PD, FPGA configuration,
-  power/measurement, target control, and debug can consume 60–80 GPIO. The QEU6's
-  95 GPIO leave margin; the MEU6's 65 GPIO may be tight.
+  power/measurement, target control, and debug can consume 60–80 GPIO.
+  The [Wi-Fi and charger proposal](v2-wifi-power.md) adds seven radio signals
+  and two charger signals with shared I²C, giving 69–89 of 95 on QEU6.
+  This exceeds MEU6's 65 GPIO even before checking alternate functions.
 - QEU6 has the full UHSIF, SerDes, dual QSPI, SDIO, and FSMC/SDRAM feature set.
   MEU6 drops SDIO and one QSPI; WEU6 reports an incomplete UHSIF and drops
   SerDes/Type-C, so it is not a safe basis for the first board.

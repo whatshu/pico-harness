@@ -156,7 +156,9 @@ ECP5-45（BSRAM 77%）、Artix-7 35T（BSRAM 83%、I/O 89%）偏紧，GW5A-25 �
 为什么首选 QEU6：
 
 - 32 位 UHSIF 加若干控制/时钟、USB-C/PD、FPGA 配置、供电/测量、目标控制和调试，
-  可能占用 60–80 个 GPIO。QEU6 的 95 GPIO 有余量；MEU6 的 65 GPIO 可能偏紧。
+  可能占用 60–80 个 GPIO。[无线与充电方案](v2-wifi-power.md)在共享 I²C 时增加
+  7 根无线信号和 2 根充电控制/中断信号，合计约 69–89/95。即使未校核复用，
+  也已超过 MEU6 的 65 个 GPIO。
 - QEU6 具备完整 UHSIF、SerDes、双 QSPI、SDIO 和 FSMC/SDRAM。MEU6 去掉 SDIO 和
   一个 QSPI；WEU6 的 UHSIF 标注为不完整，且没有 SerDes/Type-C，不适合作为首板
   基础。

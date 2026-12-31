@@ -1,0 +1,29 @@
+group,item,qty,currency,unit,low,high,basis,source
+mcu,CH32H417QEU6,1,USD,4.1042,,,100+,https://www.lcsc.com/product-image/C49363240.html?whichImg=pcb
+fpga,PGL50H-6IFBG484,1,USD,15.5404,,,60+ C48982675 limited stock,https://www.lcsc.com/brand/939-12416.html
+ddr512,K4B4G1646E-BYMA 4 Gbit x16,1,USD,12.5238,,,100+,https://www.lcsc.com/product-detail/C2940213.html
+ddr256,W632GG6NB-09 2 Gbit x16,1,USD,7.1234,,,100+ alternative,https://www.lcsc.com/product-detail/C2641277.html
+boot,W25Q128JVSIQ configuration flash,1,USD,1.8153,,,100+ sizing placeholder,https://www.lcsc.com/product-detail/FLASH_Winbond-Elec-W25Q128JVSIQTR_C97521.html
+boot,Clocks crystals board ID and recovery,1,CNY,7,4,12,allowance,
+io,SN74LVC1G125DBVR TX,16,USD,0.0764,,,500+,https://www.lcsc.com/product-detail/C23654.html
+io,SN74LVC1G34DBVR RX,16,USD,0.0334,,,300+,https://www.lcsc.com/product-image/C840096.html
+io,PCA9555PW 16-bit expander,1,USD,1.0303,,,100+,https://www.lcsc.com/product-image/C128392.html
+io,TPD4E1U06DCKR 4-channel TVS,4,USD,0.2171,,,150+,https://www.lcsc.com/product-detail/_Texas-Instruments-TPD4E1U06DCKR_C194628.html
+io,BAT54S clamps,16,USD,0.0100,,,500+,https://www.lcsc.com/product-detail/schottky-diodes_high-diode-bat54s_C571351.html
+io,Trigger and clock protection plus open-drain channels and OE interlock,1,CNY,5,3,9,allowance,
+usb,HD3SS3212RKSR orientation mux,1,USD,1.0341,,,100+ if needed,https://www.lcsc.com/es/product-detail/Analog-Switches-Multiplexers_Texas-Instruments_C129320.html
+usb,USB-C receptacle SS ESD filtering and VBUS protection,1,CNY,9,6,15,allowance,
+target,INA226AIDGSR,1,USD,0.4109,,,100+,https://www.lcsc.com/product-image/C49851.html
+target,Target regulator current limit switch and shunt,1,CNY,6,4,10,allowance,
+radio,ESP32-C3-WROOM-02U-N4,1,USD,2.2718,,,100+,https://www.lcsc.com/product-image/C2926676.html
+radio,TX2400-FPC-2509 antenna with coax,1,USD,0.37,,,promotion out of stock,https://ebyteiot.com/products/ebyte-tx2400-fpc-2509-2-4g-5-8g-fpc-antenna-ipx-2dbi-small-size-for-wireless-module-smart-industry-2-4g-fpc-antenna-series
+radio,Radio load switch and local passives,1,CNY,3,2,5,allowance,
+charger,BQ25622RYKR,1,USD,3.5284,,,100+,https://www.lcsc.com/product-detail/battery-management_ti-bq25622rykr_C6135214.html
+charger,Charger magnetics capacitors keyed socket fuse and reverse protection,1,CNY,9,6,14,allowance,
+rails,3.3 V buck-boost FPGA and DDR regulators sequencing magnetics and bulk caps,1,CNY,32,22,48,allowance,
+other,Mainboard BTB half debug header controls and indicators,1,CNY,8,5,13,allowance,
+other,Remaining decoupling termination series and bias networks and test points,1,CNY,8,5,12,allowance,
+pcb,Six-layer mainboard PCB 100 x 80 mm assumed,1,CNY,25,15,45,allowance,
+adapter,Passive daughterboard PCB mating BTB half and headers,1,CNY,15,9,25,allowance,
+pack,1S 5000 mAh pouch with protection NTC and harness,1,CNY,60,45,85,allowance - reference specification only,https://asolbattery.com/product/asol-105080-3-7v-5000mah-lithium-polymer/
+assembly,Placement BGA assembly and basic production test for both boards,1,CNY,35,20,60,allowance outside BOM,

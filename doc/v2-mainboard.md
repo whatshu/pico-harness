@@ -2,9 +2,9 @@
 
 # PicoHarness v2.0 mainboard: requirements and architecture direction
 
-Status: **draft requirements and architecture**, 2026-12-07. This is not an
-approved schematic, bill of materials, or frozen wire protocol. Items marked
-**Proposed** still need review; items marked **Open** need a decision before layout
+**Draft requirements and architecture**, started 2026-12-07, revised 2026-12-31.
+The schematic, bill of materials and wire protocol are still open. Items marked
+**Proposed** need review. Items marked **Open** need a decision before layout
 or protocol freeze.
 
 ## 1. Decision log
@@ -28,6 +28,8 @@ or protocol freeze.
 | 2026-12-08 | I/O target fixed at **3.3 V only**; direct FPGA pins with internal OE, no level translator; Pico-style 2×20 header + expansion headers (superseded 2026-12-23 by split TX/RX + modular passive BTB IO daughterboard) | User direction |
 | 2026-12-23 | I/O architecture revised: **6-layer PCB**; each external I/O port uses **2 FPGA pins** (separate TX/RX), with a transmitter and receiver both connected to the same port pin; **TX enable from an external GPIO expander** to save FPGA pins; simultaneous input/output enables **active probing** | User direction |
 | 2026-12-23 | Modular I/O packaging: **all active I/O front-end logic stays on the mainboard** (TX/RX buffers, series R, protection, GPIO expander, continuous sampling while driving); the mainboard uses a **normal size** (no Pico outline limit) and brings the protected port nodes out through a **BTB connector** to interchangeable **passive IO daughterboards** that only adapt connector/form factor. One daughterboard option uses a **Pico2 middle-board** layout: bottom GPIO male, top GPIO female pass-through, middle PCB routes all pins to PH | User direction |
+| 2026-12-31 | Select **ESP32-C3** on CH32 with an FPC antenna for remote control, status and multiple serial ports. Allow future simple I/O on C3. Manage the external pouch pack on board | User confirmation, see [wireless and power](v2-wifi-power.md) |
+| 2026-12-31 | Set adjustable idle, sleep, wireless serial and full capture power targets. Establish a [preliminary BOM](v2-bom.md) | User direction, costs estimated |
 
 The original messages are archived in the local, untracked `doc/agent/raw/`
 directory. The reference analyses are in
@@ -44,7 +46,7 @@ Goals:
 - Keep the debug-probe and target-power/measurement functions that make
   PicoHarness useful, while adding high-rate capture, generation, and
   protocol-aware triggering.
-- Put all CPU work on the MCU: USB3 device stack, control protocol, PHP package
+- Put all probe CPU work on the CH32: USB3 device stack, control protocol, PHP package
   manager, PHEE loader, board management, diagnostics, and recovery.
 - Put only deterministic real-time work on the FPGA: PHEE, capture, trigger,
   protocol codec, DDR, timestamping, and the MCU link. **No soft core.**
@@ -88,6 +90,11 @@ The v1 numbers come from [ARCHITECTURE.md](ARCHITECTURE.md) and the
 ```mermaid
 flowchart LR
     Host[PC host] -->|USB-C USB 3.2 Gen 1| MCU[USB3 MCU]
+    Host <-->|On demand| Radio[ESP32-C3 + FPC antenna]
+    Radio <-->|SPI + handshake| MCU
+    Pack[External pouch pack] <--> PM[Charger / system power path]
+    USB[USB-C VBUS] --> PM
+    PM <-->|I²C + status and enable| MCU
     MCU <-->|parallel FIFO / LVDS + control| FPGA[FPGA]
     FPGA <--> DDR[DDR3 / LPDDR4 capture memory]
     FPGA <--> IO[Mainboard TX/RX front end + protection]
@@ -111,12 +118,13 @@ the design baseline; the BOM is not frozen until bench validation.
 | --- | --- | --- | --- |
 | MCU | **CH32H417QEU6** (QFN128, 95 GPIO) | Full 32-bit UHSIF, SerDes, dual QSPI, SDIO, FSMC/SDRAM; enough pins for UHSIF, control, power/measurement, and debug | UHSIF sustained rate/latency, USB3 driver, IAP, errata, thermal |
 | FPGA | **GW5AT-60** (PG484A for full I/O; UG225 113 I/O is reduced/dev-board only) | 59.9K LUT4, 2.1 Mb BSRAM, 118 DSP, 4×12.5 Gbit/s SerDes, 297 I/O, DDR3 (rate TBD) | PHEE/capture resource fit, DDR3 rate, 125 MHz SI, toolchain/IP maturity |
-| MCU alternative | CH32H417MEU6 (QFN88, 65 GPIO) | Smaller/cheaper if the pin budget fits | 65 GPIO may be tight; single QSPI, no SDIO |
+| MCU alternative | CH32H417MEU6 (QFN88, 65 GPIO) | Smaller option for reduced builds | Below the Wi-Fi and battery pin estimate, single QSPI, no SDIO |
 | FPGA alternative | GW5AT-75 | More logic/BRAM/transceivers if 60K LUT4 is insufficient | Cost, package, power |
 
 The QEU6 is preferred over the MEU6 for the first board because a 32-bit UHSIF
 plus USB-C/PD, FPGA configuration, power/measurement, target control, and debug
-can consume 60–80 GPIO; 95 GPIO leave margin. The WEU6, H416, and H415 variants
+can consume 60–80 GPIO. With Wi-Fi and battery management the estimate rises
+to 69–89 of 95 GPIO on the QEU6. The WEU6, H416, and H415 variants
 drop or degrade UHSIF/USB3/SerDes/Type-C and are not suitable. GW5AT-60 in
 PG484A is preferred over GW5AT-15 (too few I/O), GW5AT-75/138 (overkill unless
 resources grow), GW5A-25 (no SerDes), and GW5AST-138 (hard RISC-V core, which
@@ -178,6 +186,10 @@ reduced/dev-board option.
   must sustain the USB3 stream rate with bounded latency and flow control.
 - **One USB-C cable** carries normal control and data. A separate recovery path
   (USB2 service port, button, or debug header) is for brick recovery only.
+- **Wi-Fi** uses ESP32-C3 on a dedicated CH32 SPI link. Start with networking
+  only. CH32 arbitrates writes across USB and Wi-Fi. FPGA handles UART timing.
+  C3 may later handle simple I/O such as LEDs or buttons. Safety interlocks
+  remain independent of the radio.
 - **Target I/O** goes through protected TX drivers and RX receivers; the FPGA
   never sees an unprotected DUT pin. TX enable is controlled by the external
   GPIO expander; there is no level shifter in the 3.3 V baseline. The active
@@ -201,9 +213,8 @@ reduced/dev-board option.
 | CMSIS-DAP / SWD / JTAG | Owns protocol stack; physical layer TBD | Optional timing assist |
 | Soft core / CPU in FPGA | — | **Forbidden** |
 
-The last row is a hard architectural rule: if a task needs a CPU, it goes on the
-MCU. The FPGA may expose registers, FIFOs, and deterministic state machines, but
-it does not fetch instructions.
+Probe tasks that need a CPU run on the CH32. The FPGA may expose registers,
+FIFOs and deterministic state machines. It never fetches instructions.
 
 ### 4.3 USB-C and power
 
@@ -217,9 +228,10 @@ it does not fetch instructions.
   controller only if the MCU has neither.
 - ESD protection on CC, D+/D-, and SuperSpeed pairs; common-mode choke; AC
   coupling on TX pairs; 90 Ω differential impedance; length matching.
-- Bus power is 5 V; the target supply and measurement path may need an external
-  supply or a boost/current-limit stage. Do not assume USB-C 5 V can power the
-  target at full current.
+- Start with a 5 V USB-C sink and preserve battery-free single-cable use.
+  Budget input power across system, target and charging. Evaluate a 1S pouch
+  pack and power-path charger for untethered startup. See [Wi-Fi and battery](v2-wifi-power.md)
+  for the power tree, discharge protection and verification.
 - The board must survive a USB-C cable flip, a USB2-only host, and a power loss
   without driving the target or FPGA pins into an unsafe state.
 
@@ -301,7 +313,7 @@ overhead. See [USB-IF USB 3.2](https://www.usb.org/usb-32-0).
 | ID | Priority | Requirement | Verification |
 | --- | --- | --- | --- |
 | R-M01 | M | MCU owns the USB3 device stack, descriptors, endpoints, and DMA | Protocol conformance and hot-plug tests |
-| R-M02 | M | MCU owns all CPU work: control protocol, PHP manager, PHEE loader, board management, diagnostics | Code review and conformance tests |
+| R-M02 | M | The main MCU runs the control protocol, PHP manager, PHEE loader, board management and diagnostics | Code review and conformance tests |
 | R-M03 | M | MCU↔FPGA backhaul ≥ USB3 stream rate, with credits/backpressure and bounded latency | End-to-end throughput and latency sweep |
 | R-M04 | M | MCU has enough RAM/flash/CPU for the USB3 stack, package manager, and protocol | Worst-case memory/CPU budget with margin |
 | R-M05 | M | MCU configures the FPGA, loads PHEE, and verifies a health register | Load, corrupt bitstream, and rollback tests |
@@ -378,6 +390,14 @@ See [php-package.md](php-package.md).
 | R-B06 | M | FPGA configuration flash, JTAG, board ID/EEPROM, serial number, and recovery path | Program, brick-recovery, and identity tests |
 | R-B07 | S | Trigger input/output connectors with controlled impedance and protection | External trigger latency and level tests |
 | R-B08 | M | Thermal design and a documented power budget | Thermal soak at sustained throughput |
+| R-B09 | S | Manage external pouch pack charging and discharge, temperature, source limits and hardware output inhibition on undervoltage | Battery-free, battery-only, hot plug, current-limit, thermal fault and brownout tests |
+| R-B10 | S | Switchable ESP32-C3 connected to CH32 with external FPC antenna and independent USB operation | Module absent, power loss, simultaneous radio TX and USB3 |
+
+**Adjustable whole-board power targets** are sleep < 100 mW, idle < 1 W,
+Wi-Fi + serial synchronization < 3 W and full capture < 5 W. Measure input
+power under the [specified workloads](v2-wifi-power.md#5-whole-board-power-targets).
+Raise or lower targets based on results from multiple boards and record the
+rationale. Measurements are pending.
 
 ### 5.7 Host, protocol, and compatibility
 
@@ -391,6 +411,7 @@ See [php-package.md](php-package.md).
 | R-S06 | M | CLI and desktop are clients of the binary protocol; core tests do not parse terminal text | Protocol-level integration tests |
 | R-S07 | S | CMSIS-DAP and SUMP compatibility modes | OpenOCD/GDB and PulseView/sigrok smoke tests |
 | R-S08 | M | Built-in test modes: loopback, PRBS, capture/generate counters, PHEE self-test | Factory and bring-up self-test report |
+| R-S09 | S | Authenticated wireless control, selected status subscriptions and independent serial ports with shared USB/Wi-Fi write arbitration | Start with four 115200 full-duplex ports, measure latency, loss counts, disconnects and competing writes |
 
 ## 6. Protocol direction
 
@@ -415,6 +436,10 @@ flowchart TB
     H -->|USB3 bulk / control| C
     H -->|USB3 bulk| S
     H -->|USB3 events| E
+    H <-->|Wi-Fi via module| W[Authenticated session]
+    W <-->|Control| C
+    W <-->|Serial ports| S
+    W <-->|Selected status| E
     C <-->|register/mailbox| F1
     S <-->|DMA/FIFO + credits| F2
     E <-->|event records| F1
@@ -422,8 +447,9 @@ flowchart TB
     F2 <--> F3
 ```
 
-- **Host↔MCU:** USB3 control, streaming, and event planes; this is the public
-  protocol.
+- **Host↔MCU** shares control, stream and event frames across transports.
+  USB3 provides all channels. The [wireless backend](v2-wifi-power.md)
+  advertises its own limits for negotiated control, status and serial traffic.
 - **MCU↔FPGA:** internal backhaul; control mailbox, DMA/FIFO streams, event
   records. It is versioned but not a public host API.
 
@@ -490,6 +516,8 @@ Rules:
 - Protocol major/minor range, MCU firmware API level, FPGA bitstream ID, board
   revision, and serial.
 - Transport channels, max control payload, max stream frame, and queue depths.
+- Per-transport operations, UART counts and rates, power source and battery
+  management features. Report live power and fault readings as status events.
 - Stream IDs, directions, sample formats, channel counts, and aggregate limits.
 - Capture memory size, segment count, and pre/post-trigger capability.
 - Trigger resources: stages, patterns, counters, timers, and external trigger.
@@ -540,7 +568,8 @@ the local `record/` directory; published docs should link only to stable evidenc
 ## 9. Open questions
 
 1. Bench-validate CH32H417QEU6's UHSIF throughput/latency, USB3 driver, and IAP;
-   keep MEU6 only as a cost-down option if QEU6 is unavailable or overpriced.
+   consider MEU6 only if QEU6 is unavailable or overpriced and a reduced
+   design passes pin review.
 2. Synthesize the PHEE + capture skeleton on GW5AT-60 PG484A; move to GW5AT-75
    only if LUT/BSRAM/timing fails. AU7P/MPF100T remain stretch/reliability
    options, not the baseline.
@@ -550,7 +579,7 @@ the local `record/` directory; published docs should link only to stable evidenc
 6. Target I/O voltage is fixed at 3.3 V; revisit 5 V/1.2 V only for a future
    revision.
 7. CMSIS-DAP/SWD physical layer: MCU GPIO or FPGA timing assist.
-8. USB-C power: bus-powered, external supply, or both; PD policy.
+8. Measure USB-C load and charge budgets to size the pack, cooling and PD policy.
 9. PHP dynamic loading mode on the first board: `full-image` or `module`.
 10. PHP signature/key model and anti-rollback storage.
 11. PHEE capacity and final ISA; decoder token generation.
@@ -566,13 +595,16 @@ the local `record/` directory; published docs should link only to stable evidenc
     daughterboard Pico2 middle-board/PH pin mapping; isolation boundary.
 16. Isolation boundary: which of trigger, RS-485, CAN, or high-speed capture
     needs galvanic isolation.
-17. Domestic FPGA final choice: Pango PGL50H-6IFBG484 (304 I/O, ¥108.97 at LCSC)
+17. Domestic FPGA final choice: Pango PGL50H-6IFBG484 (304 I/O, ¥108.97 at LCSC on 2026-12-07)
     vs Gowin GW5A-60 (205–226 I/O) vs GW2A-55; UG225 only reduced. PGL50H is the
     primary candidate; GW5AT-60 PG484 remains the baseline until the final BOM.
 18. Connector: mainboard→IO daughterboard BTB connector (part, pin count,
     ground/return allocation, stack height); IO daughterboard options including
     the Pico2 middle-board (bottom GPIO male, top GPIO female, middle PCB routes
     all pins to PH); debug header placement on the mainboard; exact pinout TBD.
+19. ESP32-C3 module package and firmware maintenance, FPC placement, CH32 pin mux
+    and DMA, UART concurrency, goodput and disconnect policy. See
+    [Wi-Fi and pouch battery](v2-wifi-power.md).
 
 ## 10. Sources
 

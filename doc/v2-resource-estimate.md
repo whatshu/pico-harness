@@ -177,6 +177,12 @@ Conclusions:
 - UHSIF and USB3 run at ~40–44% of their measured/theoretical limits at the
   200 MB/s baseline, leaving room for 300 MB/s stretch.
 
+The [Wi-Fi proposal](v2-wifi-power.md) adds 32 KiB for four bidirectional
+serial queues on CH32, bringing the provisional subtotal to 332–412 KiB
+before SPI DMA and bridge overhead. Radio and charger wiring add no FPGA
+pins. Synthesize four independent UART engines and their FIFOs separately
+before claiming they fit the codec block.
+
 ## 7. Dev-board measurement plan
 
 When the CH32H417 EVT and GW5AT-LV60UG225 development boards arrive:
